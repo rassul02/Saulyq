@@ -1,0 +1,15 @@
+@page { size: A4; margin: 16mm; }
+@media print {
+  :root { color: #000 !important; background: white !important; }
+  body { margin: 0 !important; background: white !important; }
+  .no-print, .skip-link, .toast, .page-heading, .storage-warning { display: none !important; }
+  .app-shell, .workspace, .main-content, .report-layout { display: block !important; width: 100% !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .report-paper { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; }
+  .summary-section { break-inside: auto; padding: 15px 0 !important; }
+  .summary-section-heading { break-after: avoid; }
+  .summary-section dl > div { break-inside: avoid; }
+  .summary-section dd { color: #111 !important; }
+  .report-header { padding-bottom: 14px !important; }
+  .report-title { padding-top: 20px !important; }
+  .report-footer { font-size: 9px !important; }
+}

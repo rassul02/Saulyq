@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+
+const base = process.env.SAULYQ_SMOKE_URL || 'http://127.0.0.1:18080';
+const url = new URL(base);
+assert(['localhost', '127.0.0.1'].includes(url.hostname), 'Smoke test only accepts loopback URLs');
+const health = await fetch(`${base}/healthz`);
+assert.equal(health.status, 200);
+assert.equal((await health.text()).trim(), 'ok');
+const page = await fetch(base);
+assert.equal(page.status, 200);
+assert.match(page.headers.get('content-type') || '', /text\/html/);
+assert.equal(page.headers.get('cache-control'), 'no-store');
+assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+assert.equal(page.headers.get('x-frame-options'), 'DENY');
+assert.match(page.headers.get('content-security-policy') || '', /default-src 'self'/);
+assert.match(page.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
+const html = await page.text();
+assert.match(html, /Саулық/);
+const asset = html.match(/src="(\/assets\/[^" ]+\.js)"/);
+assert(asset, 'Built JavaScript entry is missing');
+const script = await fetch(`${base}${asset[1]}`);
+assert.equal(script.status, 200);
+assert.match(script.headers.get('cache-control') || '', /immutable/);
+assert.equal(script.headers.get('x-content-type-options'), 'nosniff');
+assert.equal((await fetch(`${base}/assets/missing-review-file.js`)).status, 404);
+assert.equal((await fetch(`${base}/.env`)).status, 403);
+assert.equal((await fetch(`${base}/preview/deep-link`)).status, 200);
+process.stdout.write('Web smoke OK: health, built assets, SPA fallback, cache policy, security headers, hidden-file denial.\n');

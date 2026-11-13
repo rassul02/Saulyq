@@ -1,0 +1,738 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Дневник Саулық</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap">
+<style>
+/* Layout: one phone-width column (max 520px), four tabs fixed at the bottom, each sphere of life is one card with its headline number first. */
+:root{
+  --bg:#F2F6F8; --surface:#FFFFFF; --sunk:#E9EFF3; --ink:#0F222B; --muted:#586C77; --line:#D9E2E8;
+  --accent:#0A7A9E; --accent-soft:#DDF0F7; --on-accent:#FFFFFF; --sun:#C99700; --sun-soft:#FBF1CF;
+  --good:#1B7F52; --good-soft:#DDF3E8; --warn:#9A6200; --warn-soft:#FBEBCB; --crit:#B93228; --crit-soft:#FBE1DE;
+  --display:"Unbounded","Onest",system-ui,sans-serif; --body:"Onest",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r:16px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0B151A; --surface:#132129; --sunk:#0F1B22; --ink:#E7EFF3; --muted:#90A4AF; --line:#243740;
+  --accent:#43B9DD; --accent-soft:#123542; --on-accent:#06202A; --sun:#F0C12E; --sun-soft:#33290A;
+  --good:#52C48E; --good-soft:#11301F; --warn:#E6A93F; --warn-soft:#33260B; --crit:#F0776E; --crit-soft:#3A1614;
+  color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0B151A; --surface:#132129; --sunk:#0F1B22; --ink:#E7EFF3; --muted:#90A4AF; --line:#243740;
+  --accent:#43B9DD; --accent-soft:#123542; --on-accent:#06202A; --sun:#F0C12E; --sun-soft:#33290A;
+  --good:#52C48E; --good-soft:#11301F; --warn:#E6A93F; --warn-soft:#33260B; --crit:#F0776E; --crit-soft:#3A1614;
+  color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#app{max-width:520px;margin:0 auto;padding-block:14px 104px;display:flex;flex-direction:column;gap:14px;min-width:0}
+#app.plain{padding-block:20px 32px}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
+.brand{font-family:var(--display);font-weight:700;font-size:17px;letter-spacing:-.01em}
+.brand i{font-style:normal;color:var(--accent)}
+.datenav{display:flex;align-items:center;gap:4px}
+.datenav b{font-weight:600;font-size:14px;min-width:118px;text-align:center}
+.ic{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:17px;line-height:1}
+.ic:disabled{opacity:.35;cursor:default}
+
+h1{font-family:var(--display);font-weight:700;font-size:25px;line-height:1.2;margin:0;text-wrap:balance;letter-spacing:-.02em}
+h2{font-size:17px;font-weight:700;margin:0;text-wrap:balance}
+h3{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.num{font-family:var(--display);font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.big .num{font-size:30px;line-height:1}
+.meter{height:8px;border-radius:99px;background:var(--sunk);overflow:hidden}
+.meter span{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.meter.over span{background:var(--warn)}
+
+.list{display:flex;flex-direction:column}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);min-width:0}
+.row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.row .val{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+.x{width:30px;height:30px;border:0;background:transparent;color:var(--muted);border-radius:50%;font-size:18px;line-height:1;flex:none}
+.x:hover{background:var(--sunk);color:var(--ink)}
+
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 16px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;text-align:center}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.soft{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.btn.danger{color:var(--crit);border-color:var(--crit)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px;border-radius:10px}
+.btn:disabled{opacity:.5;cursor:default}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btns .btn{flex:1 1 140px}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;display:inline-flex}
+.chip input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.chip span,.chipbtn{display:inline-flex;align-items:center;padding:9px 14px;border:1px solid var(--line);border-radius:99px;background:var(--surface);font-size:14px;font-weight:500;min-height:40px}
+.chip input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.chip input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.chipbtn{background:var(--sunk);border-color:transparent}
+
+.field{display:flex;flex-direction:column;gap:8px}
+.lab{font-weight:600;font-size:14px}
+.hint{font-size:13px;color:var(--muted)}
+.inp{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:11px 12px;min-height:46px;font-size:16px}
+textarea.inp{min-height:76px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two>*{min-width:0}
+
+.stepper{display:flex;align-items:center;gap:14px}
+.stepper button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-size:24px;line-height:1;flex:none}
+.stepper button.plus{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.stepper .num{font-size:30px;min-width:52px;text-align:center}
+.stars{display:flex;gap:4px}
+.stars button{width:40px;height:40px;border:0;background:transparent;font-size:26px;line-height:1;color:var(--line);padding:0}
+.stars button.on{color:var(--sun)}
+
+.goal{background:var(--sun-soft);border-color:transparent}
+.goal h3{color:var(--ink);opacity:.7}
+.banner{background:var(--accent-soft);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.banner span{flex:1 1 180px}
+
+.risks{display:flex;flex-direction:column;gap:8px}
+.risk{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--sunk)}
+.risk .mk{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--surface);margin-top:1px}
+.risk.crit{background:var(--crit-soft)} .risk.crit .mk{background:var(--crit)}
+.risk.warn{background:var(--warn-soft)} .risk.warn .mk{background:var(--warn)}
+.risk.ok{background:var(--good-soft)} .risk.ok .mk{background:var(--good)}
+.risk b{display:block;font-weight:600}
+.risk small{color:var(--muted);font-size:13px}
+
+.seg{display:inline-flex;background:var(--sunk);border-radius:12px;padding:3px}
+.seg button{border:0;background:transparent;padding:7px 14px;border-radius:9px;font-weight:600;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--ink)}
+
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .ax{fill:var(--muted);font-size:10px;font-family:var(--body);font-variant-numeric:tabular-nums}
+.chart .bar{fill:var(--accent)}
+.chart .zero{fill:var(--muted)}
+.chart .ref{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:4 3;opacity:.7}
+.chart .hit{fill:transparent}
+.chart .hit:hover{fill:var(--ink);fill-opacity:.06}
+#tip{position:fixed;z-index:60;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:8px;font-size:12.5px;pointer-events:none;max-width:220px;transform:translate(-50%,-130%)}
+details.tbl summary{font-size:13px;color:var(--muted);cursor:pointer}
+details.tbl table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+details.tbl td{padding:4px 0;border-top:1px solid var(--line)}
+details.tbl td:last-child{text-align:right}
+
+.doc{gap:18px}
+.doc .kv{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:6px 12px;font-size:14px}
+.doc .kv dt{color:var(--muted)} .doc .kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.doc section{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.doc .stamp{font-size:12.5px;color:var(--muted)}
+.ai p+p{margin-top:8px}
+.ai ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
+  padding:6px max(16px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.tabbar nav{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tabbar a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:12px;color:var(--muted);text-decoration:none;font-size:11.5px;font-weight:600}
+.tabbar a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbar a.on{color:var(--accent);background:var(--accent-soft)}
+
+.overlay{position:fixed;inset:0;z-index:40;background:rgba(6,18,24,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:520px;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  display:flex;flex-direction:column;gap:14px;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.sheet{animation:none}}
+.sheet .head{align-items:center}
+.status{font-size:13.5px;color:var(--muted);min-height:1.2em}
+.status.err{color:var(--crit)}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:99px;font-size:14px;font-weight:500;max-width:90%}
+
+.hero{display:flex;flex-direction:column;gap:14px;padding-block:8px}
+.spheres{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.spheres div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+.spheres b{display:block;font-weight:600}
+.spheres span{font-size:13px;color:var(--muted)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.check input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--accent)}
+.progress{display:flex;gap:6px}
+.progress i{flex:1;height:4px;border-radius:4px;background:var(--line)}
+.progress i.on{background:var(--accent)}
+.wnav{display:flex;gap:10px}
+.wnav .btn{flex:1}
+</style>
+
+<div id="app"></div>
+<div class="tabbar" id="tabbar" hidden><nav id="tabs"></nav></div>
+<div id="sheet"></div>
+<div id="tip" hidden></div>
+<div id="toast" hidden role="status"></div>
+
+<script>
+(function(){
+'use strict';
+const LS='saulyq.v1';
+const $=(s,r)=>(r||document).querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2])};
+const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+const TODAY=()=>iso(new Date());
+const mins=t=>{const a=String(t).split(':').map(Number);return a[0]*60+(a[1]||0)};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const nf=(v,d)=>Number(v).toLocaleString('ru-RU',{maximumFractionDigits:d||0});
+const clone=o=>JSON.parse(JSON.stringify(o));
+const cap=n=>{try{return (window.claude&&window.claude.use)?window.claude.use(n).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+
+/* ---------- state ---------- */
+const blank=()=>({v:1,lang:'ru',consent:null,demo:false,profile:null,days:{},weights:[],goal:null,ai:null,stamps:{}});
+function readLocal(){try{const r=JSON.parse(localStorage.getItem(LS));if(r&&r.v===1)return Object.assign(blank(),r)}catch(e){}return null}
+function writeLocal(){if(S.demo)return;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+let S=readLocal()||blank();
+const L=(ru,kk)=>S.lang==='kk'?kk:ru;
+const loc=()=>S.lang==='kk'?'kk-KZ':'ru-RU';
+const ui={tab:'today',date:TODAY(),range:7,wizard:null,sheet:null,aiBusy:false,aiErr:'',confirmDel:false};
+let col=null,sync='local',aiFn=null,aiImg=false,dl=null;
+const dirty=new Set();let flushT=null,chain=Promise.resolve();
+
+function docBody(id){
+  if(id==='main')return{lang:S.lang,consent:S.consent,profile:S.profile,weights:S.weights,goal:S.goal,ai:S.ai,updatedAt:S.stamps.main||0};
+  const m=id.slice(2),days={};for(const k in S.days)if(k.slice(0,7)===m)days[k]=S.days[k];
+  return{days:days,updatedAt:S.stamps[id]||0};
+}
+function applyDoc(id,b){
+  if(id==='main'){['lang','consent','profile','weights','goal','ai'].forEach(k=>{if(b[k]!==undefined)S[k]=b[k]});if(!S.weights)S.weights=[]}
+  else{const m=id.slice(2);for(const k in S.days)if(k.slice(0,7)===m)delete S.days[k];Object.assign(S.days,b.days||{})}
+  S.stamps[id]=b.updatedAt||0;
+}
+function flush(){
+  if(!col)return;const ids=[...dirty];dirty.clear();
+  ids.forEach(id=>{chain=chain.then(()=>col.doc(id).set(clone(docBody(id)))).then(()=>{sync='cloud'},()=>{sync='local'})});
+}
+function touch(id){
+  if(S.demo)return;S.stamps[id]=Date.now();dirty.add(id);writeLocal();
+  if(col){clearTimeout(flushT);flushT=setTimeout(flush,900)}
+}
+const touchDay=d=>touch('m_'+d.slice(0,7));
+function day(d,create){if(!S.days[d]&&create)S.days[d]={meals:[],cig:0,alt:0,drinks:[],sleep:{}};return S.days[d]}
+
+async function connect(){
+  cap('sample').then(async f=>{aiFn=f;if(f){try{const lim=await f.limits();aiImg=!!(lim&&lim.images)}catch(e){}}render()});
+  cap('downloads').then(d=>{dl=d;render()});
+  const both=await Promise.all([cap('db'),cap('user')]);const db=both[0],user=both[1];
+  if(!db||!user)return;
+  let id=null;try{id=await user.id()}catch(e){}
+  if(!id)return;
+  try{
+    const c=db.collection('data/users/'+id);const snap=await c.get();
+    col=c;sync='cloud';
+    if(S.demo)return;
+    const seen={};let changed=false;
+    snap.docs.forEach(d=>{const b=d.data();if(!b)return;seen[d.id]=1;
+      if((b.updatedAt||0)>(S.stamps[d.id]||0)){applyDoc(d.id,clone(b));changed=true}
+      else if((S.stamps[d.id]||0)>(b.updatedAt||0))dirty.add(d.id)});
+    for(const k in S.stamps)if(!seen[k])dirty.add(k);
+    if(changed){writeLocal();if(!ui.wizard)render()}
+    if(dirty.size)flush();
+    if(ui.tab==='profile')render();
+  }catch(e){sync='local'}
+}
+
+/* ---------- reference data ---------- */
+const DISHES=[
+ ['Плов, 300 г','Палау, 300 г',540,18,24,62],['Бешбармак, 350 г','Бешбармақ, 350 г',520,30,24,45],['Баурсаки, 3 шт','Бауырсақ, 3 дана',300,6,12,42],
+ ['Манты, 5 шт','Мәнті, 5 дана',450,22,22,40],['Лагман, 400 г','Лағман, 400 г',480,22,18,58],['Куырдак, 250 г','Қуырдақ, 250 г',430,26,28,18],
+ ['Самса с мясом, 1 шт','Етті самса, 1 дана',320,11,18,28],['Казы, 50 г','Қазы, 50 г',190,8,17,0],['Курт, 30 г','Құрт, 30 г',80,8,3,3],
+ ['Кумыс, 250 мл','Қымыз, 250 мл',125,5,5,12],['Шубат, 250 мл','Шұбат, 250 мл',150,8,8,11],['Чай с молоком, пиала','Сүт қосылған шай, 1 кесе',30,1,1,3],
+ ['Лепёшка, 100 г','Нан, 100 г',270,8,2,55],['Шашлык, 200 г','Кәуап, 200 г',440,36,32,2],['Донер','Донер',550,28,26,50],
+ ['Борщ, 300 мл','Борщ, 300 мл',150,6,7,15],['Гречка с курицей, 300 г','Қарақұмық пен тауық еті, 300 г',380,30,9,44],['Овсяная каша, 250 г','Сұлы ботқасы, 250 г',220,7,5,37],
+ ['Яичница из 2 яиц','Қуырылған жұмыртқа, 2 дана',200,13,15,1],['Салат из овощей, 150 г','Көкөніс салаты, 150 г',90,2,6,7],['Яблоко','Алма',80,0,0,20],
+ ['Бургер','Бургер',500,25,26,40],['Картофель фри, 150 г','Фри картобы, 150 г',320,4,15,41],['Кола, 0,5 л','Кола, 0,5 л',210,0,0,53],['Шоколадный батончик','Шоколад батончигі',250,4,12,32]
+];
+const DRINKS={beer:{ru:'Пиво 0,5 л',kk:'Сыра 0,5 л',ml:500,abv:5},wine:{ru:'Вино 150 мл',kk:'Шарап 150 мл',ml:150,abv:12},vodka:{ru:'Водка 50 мл',kk:'Арақ 50 мл',ml:50,abv:40},cognac:{ru:'Коньяк 50 мл',kk:'Коньяк 50 мл',ml:50,abv:40}};
+const dose=d=>d.ml*d.abv/100*0.789/10;
+const drinkName=d=>d.k&&DRINKS[d.k]?L(DRINKS[d.k].ru,DRINKS[d.k].kk):(d.name||L('Напиток','Сусын'))+', '+d.ml+' '+L('мл','мл')+', '+d.abv+'%';
+const O={
+ activity:()=>[[1.2,L('Сидячий образ жизни','Аз қозғаламын')],[1.375,L('Лёгкая: 1–3 тренировки в неделю','Жеңіл: аптасына 1–3 жаттығу')],[1.55,L('Умеренная: 3–5 в неделю','Орташа: аптасына 3–5')],[1.725,L('Высокая: 6–7 в неделю или физический труд','Жоғары: аптасына 6–7 немесе дене еңбегі')]],
+ chronic:()=>[['htn',L('Гипертония','Гипертония')],['dm',L('Сахарный диабет','Қант диабеті')],['chd',L('Болезни сердца','Жүрек аурулары')],['lung',L('Астма / ХОБЛ','Демікпе / ӨСОА')],['gi',L('Гастрит / язва','Гастрит / ойық жара')],['liver',L('Болезни печени','Бауыр аурулары')],['kidney',L('Болезни почек','Бүйрек аурулары')]],
+ family:()=>[['cvd',L('Инфаркт или инсульт до 60 лет','60 жасқа дейін инфаркт не инсульт')],['dm',L('Диабет','Диабет')],['cancer',L('Рак','Қатерлі ісік')],['htn',L('Гипертония','Гипертония')]],
+ diet:()=>[['mixed',L('Смешанное','Аралас')],['meat',L('Много мяса и мучного','Ет пен ұн тағамдары көп')],['veg',L('Вегетарианское','Вегетариандық')],['med',L('Диета по назначению врача','Дәрігер тағайындаған диета')]],
+ fastfood:()=>[[0,L('Почти никогда','Жоқтың қасы')],[1,L('1–2 раза','1–2 рет')],[2,L('3–5 раз','3–5 рет')],[3,L('Каждый день','Күн сайын')]],
+ sugary:()=>[[0,L('Редко','Сирек')],[1,L('Несколько раз в неделю','Аптасына бірнеше рет')],[2,L('Каждый день','Күн сайын')]],
+ veg:()=>[[0,L('Почти нет','Жоқтың қасы')],[1,L('1–2 порции','1–2 порция')],[2,L('3–4 порции','3–4 порция')],[3,L('5 и больше','5 және одан көп')]],
+ smoke:()=>[['never',L('Никогда не курил(а)','Ешқашан шекпегенмін')],['former',L('Бросил(а)','Тастағанмын')],['current',L('Курю','Шегемін')]],
+ kinds:()=>[['cig',L('Сигареты','Темекі')],['vape',L('Вейп','Вейп')],['iqos',L('IQOS, стики','IQOS, стик')],['nasvay',L('Насвай','Насыбай')],['hookah',L('Кальян','Қорқор')]],
+ attempts:()=>[[0,L('Не было','Болған жоқ')],[1,L('1–2','1–2')],[2,L('3 и больше','3 және одан көп')]],
+ q1:()=>[[0,L('Никогда','Ешқашан')],[1,L('Раз в месяц или реже','Айына бір рет не сирек')],[2,L('2–4 раза в месяц','Айына 2–4 рет')],[3,L('2–3 раза в неделю','Аптасына 2–3 рет')],[4,L('4 раза в неделю и чаще','Аптасына 4 рет және жиі')]],
+ q2:()=>[[0,'1–2'],[1,'3–4'],[2,'5–6'],[3,'7–9'],[4,L('10 и больше','10 және одан көп')]],
+ q3:()=>[[0,L('Никогда','Ешқашан')],[1,L('Реже раза в месяц','Айына бір реттен сирек')],[2,L('Раз в месяц','Ай сайын')],[3,L('Раз в неделю','Апта сайын')],[4,L('Каждый день или почти','Күн сайын дерлік')]],
+ freq:()=>[[0,L('Нет','Жоқ')],[1,L('Иногда','Кейде')],[2,L('Часто','Жиі')]],
+ yn:()=>[[0,L('Нет','Жоқ')],[1,L('Да','Иә')]]
+};
+const lab=(set,v)=>{const f=O[set]().find(o=>String(o[0])===String(v));return f?f[1]:''};
+const labs=(set,arr)=>(arr||[]).map(v=>lab(set,v)).filter(Boolean).join(', ');
+const years=n=>{if(S.lang==='kk')return n+' жас';const a=n%10,b=n%100;return n+' '+(a===1&&b!==11?'год':a>=2&&a<=4&&(b<10||b>=20)?'года':'лет')};
+const defProfile=()=>({sex:'',birth:'',height:'',weight:'',activity:1.375,chronic:[],meds:'',family:[],
+  diet:{type:'mixed',meals:3,fastfood:0,sugary:0,veg:1},
+  smoke:{status:'never',startAge:'',quitAge:'',kinds:[],perDay:'',attempts:0},
+  alc:{q1:0,q2:0,q3:0},
+  sleep:{bed:'23:30',wake:'07:00',snore:0,insomnia:0,sleepy:0,shift:0}});
+
+/* ---------- calculations ---------- */
+function sleepH(sl){if(!sl||!sl.bed||!sl.wake)return null;let d=mins(sl.wake)-mins(sl.bed);if(d<=0)d+=1440;return d/60}
+function metrics(){
+  const p=S.profile,age=new Date().getFullYear()-p.birth;
+  const w=S.weights.length?S.weights[S.weights.length-1].kg:p.weight;
+  const bmi=w/Math.pow(p.height/100,2);
+  const bmr=10*w+6.25*p.height-5*age+(p.sex==='m'?5:-161);
+  const tdee=Math.round(bmr*p.activity/10)*10;
+  const sm=p.smoke;let smokeYears=0,py=0;
+  if(sm.status!=='never'&&sm.startAge){smokeYears=Math.max(0,(sm.status==='former'&&sm.quitAge?sm.quitAge:age)-sm.startAge);
+    if((sm.kinds||[]).indexOf('cig')>=0&&sm.perDay)py=sm.perDay/20*smokeYears}
+  const audit=(p.alc.q1||0)+(p.alc.q1?((p.alc.q2||0)+(p.alc.q3||0)):0);
+  return{age:age,w:w,bmi:bmi,tdee:tdee,smokeYears:smokeYears,py:py,audit:audit,auditThr:p.sex==='m'?4:3,sleepQ:sleepH(p.sleep)};
+}
+function lastDays(n){const t=TODAY(),a=[];for(let i=n-1;i>=0;i--)a.push(addD(t,-i));return a}
+const kcalOf=D=>D&&D.meals&&D.meals.length?D.meals.reduce((a,m)=>a+(+m.kcal||0),0):null;
+const dosesOf=D=>D&&D.drinks?D.drinks.reduce((a,d)=>a+dose(d),0):0;
+function stats(n){
+  const ds=lastDays(n);let k=0,kd=0,P=0,F=0,C=0,cg=0,al=0,ld=0,dz=0,binge=0,sl=0,sd=0,q=0,qd=0;const beds=[];
+  ds.forEach(d=>{const D=S.days[d];if(!D)return;ld++;
+    const kc=kcalOf(D);if(kc!=null){k+=kc;kd++;D.meals.forEach(m=>{P+=+m.p||0;F+=+m.f||0;C+=+m.c||0})}
+    cg+=D.cig||0;al+=D.alt||0;const z=dosesOf(D);dz+=z;if(z>=6)binge++;
+    const h=sleepH(D.sleep);if(h!=null){sl+=h;sd++;let b=mins(D.sleep.bed);if(b<720)b+=1440;beds.push(b)}
+    if(D.sleep&&D.sleep.q){q+=D.sleep.q;qd++}});
+  let bedSd=null;if(beds.length>=3){const mu=beds.reduce((a,b)=>a+b,0)/beds.length;bedSd=Math.sqrt(beds.reduce((a,b)=>a+(b-mu)*(b-mu),0)/beds.length)}
+  return{n:n,logged:ld,kcal:kd?k/kd:null,kcalDays:kd,p:kd?P/kd:0,f:kd?F/kd:0,c:kd?C/kd:0,cig:ld?cg/ld:null,alt:ld?al/ld:null,
+    doses:dz,dosesWeek:dz/n*7,binge:binge,sleep:sd?sl/sd:null,sleepDays:sd,bedSd:bedSd,q:qd?q/qd:null};
+}
+function risks(){
+  const p=S.profile,m=metrics(),s=stats(30),s7=stats(7),r=[];
+  const add=(lvl,t,d)=>r.push({lvl:lvl,t:t,d:d||''});
+  const bmiT=L('ИМТ ','ДСИ ')+nf(m.bmi,1);
+  if(m.bmi>=30)add('crit',L('Ожирение','Семіздік'),bmiT);else if(m.bmi>=25)add('warn',L('Избыточный вес','Артық салмақ'),bmiT);
+  else if(m.bmi<18.5)add('warn',L('Дефицит массы тела','Салмақ жетіспеушілігі'),bmiT);else add('ok',L('Вес в норме','Салмақ қалыпты'),bmiT);
+  if(s7.kcalDays>=3&&s7.kcal>m.tdee*1.2)add('warn',L('Калорий больше нормы','Калория нормадан артық'),L('В среднем ','Орташа ')+nf(s7.kcal)+L(' ккал в день при норме ',' ккал, норма ')+nf(m.tdee));
+  if(p.diet.fastfood>=2)add('warn',L('Часто фастфуд','Фастфуд жиі'),lab('fastfood',p.diet.fastfood)+L(' в неделю',' аптасына'));
+  if(p.diet.sugary>=2)add('warn',L('Сладкие напитки каждый день','Тәтті сусындар күн сайын'));
+  if(p.diet.veg<=0)add('warn',L('Мало овощей и фруктов','Көкөніс пен жеміс аз'));
+  const sm=p.smoke,kinds=sm.kinds||[],pyT=m.py?nf(m.py,1)+L(' пачко-лет',' қорап-жыл'):'';
+  if(sm.status==='current'){
+    if(kinds.indexOf('cig')>=0||!kinds.length)add('crit',L('Активное курение','Белсенді темекі шегу'),[sm.perDay?sm.perDay+L(' сигарет в день',' темекі күніне'):'',pyT,m.py>=20?L('высокий риск','қауіп жоғары'):''].filter(Boolean).join(', '));
+    const alt=kinds.filter(k=>k!=='cig');if(alt.length)add('warn',L('Никотиновые продукты','Никотин өнімдері'),labs('kinds',alt));
+  }else if(sm.status==='former')add(m.py>=20?'warn':'ok',L('Курение в прошлом','Бұрын темекі шеккен'),pyT);
+  else add('ok',L('Не курит','Темекі шекпейді'));
+  const aT='AUDIT-C '+m.audit+L(' из 12',' / 12');
+  if(m.audit>=8)add('crit',L('Опасное употребление алкоголя','Алкогольді зиянды деңгейде тұтыну'),aT);
+  else if(m.audit>=m.auditThr)add('warn',L('Рискованное употребление алкоголя','Алкогольді қауіпті деңгейде тұтыну'),aT);
+  else add('ok',L('Алкоголь: низкий риск','Алкоголь: қауіп төмен'),aT);
+  if(s.binge)add('warn',L('Эпизоды 6 и более доз за день','Күніне 6 және одан көп доза ішу'),L('Дней за 30 дней: ','30 күнде: ')+s.binge);
+  if(s7.doses>10)add('warn',L('Больше 10 доз алкоголя за неделю','Аптасына 10 дозадан көп алкоголь'),nf(s7.doses,1)+L(' доз',' доза'));
+  const sh=s.sleepDays>=3?s.sleep:m.sleepQ;
+  if(sh!=null){const t=L('В среднем ','Орташа ')+nf(sh,1)+L(' ч',' сағ');if(sh<6)add('crit',L('Выраженный недостаток сна','Ұйқы қатты жетіспейді'),t);else if(sh<7)add('warn',L('Недостаток сна','Ұйқы жетіспейді'),t);else add('ok',L('Сон в норме','Ұйқы қалыпты'),t)}
+  if(s.bedSd!=null&&s.bedSd>60)add('warn',L('Нерегулярный режим сна','Ұйқы режимі тұрақсыз'),L('Время отбоя меняется на ±','Жату уақыты ±')+nf(s.bedSd)+L(' мин',' мин өзгереді'));
+  if(p.sleep.snore>=2&&p.sleep.sleepy>=1)add('warn',L('Храп и дневная сонливость','Қорылдау және күндізгі ұйқышылдық'),L('Стоит исключить апноэ сна','Ұйқы апноэсін тексерген жөн'));
+  if((p.family||[]).length)add('warn',L('Отягощённая наследственность','Тұқым қуалау қаупі'),labs('family',p.family));
+  const ord={crit:0,warn:1,ok:2};return r.sort((a,b)=>ord[a.lvl]-ord[b.lvl]);
+}
+function summary(){
+  const p=S.profile,m=metrics(),s=stats(30),no=L('нет','жоқ');
+  const pass=[[L('Пол','Жынысы'),p.sex==='m'?L('мужской','ер'):L('женский','әйел')],[L('Возраст','Жасы'),years(m.age)],
+    [L('Рост и вес','Бойы мен салмағы'),p.height+' см, '+nf(m.w,1)+' кг'],[L('ИМТ','ДСИ'),nf(m.bmi,1)],
+    [L('Физическая активность','Дене белсенділігі'),lab('activity',p.activity)],
+    [L('Хронические болезни','Созылмалы аурулар'),labs('chronic',p.chronic)||no],[L('Постоянные лекарства','Тұрақты дәрілер'),p.meds||no],
+    [L('Семейный анамнез','Отбасылық анамнез'),labs('family',p.family)||L('не отягощён','ауыртпалық жоқ')]];
+  const per=L(' (дневник, 30 дней)',' (күнделік, 30 күн)');
+  const food=[[L('Тип питания','Тамақтану түрі'),lab('diet',p.diet.type)+', '+p.diet.meals+L(' приёма пищи в день',' рет күніне')],
+    [L('Калорийность','Калория')+per,s.kcal!=null?nf(s.kcal)+L(' ккал в день, записей: ',' ккал күніне, жазба: ')+s.kcalDays:L('нет записей','жазба жоқ')],
+    [L('Расчётная норма','Есептік норма'),nf(m.tdee)+L(' ккал в день',' ккал күніне')]];
+  if(s.kcal!=null)food.push([L('Белки / жиры / углеводы','Ақуыз / май / көмірсу'),nf(s.p)+' / '+nf(s.f)+' / '+nf(s.c)+L(' г в день',' г күніне')]);
+  food.push([L('Фастфуд в неделю','Фастфуд, аптасына'),lab('fastfood',p.diet.fastfood)],[L('Сладкие напитки','Тәтті сусындар'),lab('sugary',p.diet.sugary)],[L('Овощи и фрукты в день','Көкөніс пен жеміс, күніне'),lab('veg',p.diet.veg)]);
+  const sm=p.smoke,smoke=[[L('Статус','Мәртебесі'),lab('smoke',sm.status)]];
+  if(sm.status!=='never'){
+    smoke.push([L('Стаж','Өтілі'),years(m.smokeYears)+(sm.startAge?L(', с ',', ')+sm.startAge+L(' лет',' жастан'):'')],[L('Что употребляет','Нені қолданады'),labs('kinds',sm.kinds)||'—']);
+    if(sm.perDay)smoke.push([L('Сигарет в день (анкета)','Күніне темекі (сауалнама)'),String(sm.perDay)]);
+    if(m.py)smoke.push([L('Индекс курильщика','Темекі шегу индексі'),nf(m.py,1)+L(' пачко-лет',' қорап-жыл')]);
+    smoke.push([L('Попытки бросить','Тастау әрекеттері'),lab('attempts',sm.attempts)]);
+  }
+  if(s.logged&&(s.cig||sm.status==='current'))smoke.push([L('Сигарет в день','Күніне темекі')+per,nf(s.cig,1)]);
+  if(s.logged&&s.alt)smoke.push([L('Вейп, кальян, насвай: сессий в день','Вейп, қорқор, насыбай: күніне')+per,nf(s.alt,1)]);
+  const alc=[['AUDIT-C',m.audit+L(' из 12 (порог ',' / 12 (шегі ')+m.auditThr+')'],[L('Частота (анкета)','Жиілігі (сауалнама)'),lab('q1',p.alc.q1)],
+    [L('Стандартных доз в неделю','Аптасына стандартты доза')+per,nf(s.dosesWeek,1)],[L('Дней с 6 и более дозами','6+ доза ішкен күндер')+per,String(s.binge)]];
+  const sl=[[L('Обычный режим (анкета)','Әдеттегі режим (сауалнама)'),p.sleep.bed+' – '+p.sleep.wake+(m.sleepQ?', '+nf(m.sleepQ,1)+L(' ч',' сағ'):'')],
+    [L('Длительность','Ұзақтығы')+per,s.sleep!=null?nf(s.sleep,1)+L(' ч, ночей: ',' сағ, түн: ')+s.sleepDays:L('нет записей','жазба жоқ')]];
+  if(s.q!=null)sl.push([L('Качество сна, 1–5','Ұйқы сапасы, 1–5'),nf(s.q,1)]);
+  sl.push([L('Храп','Қорылдау'),lab('freq',p.sleep.snore)],[L('Трудности с засыпанием','Ұйықтап кету қиындығы'),lab('freq',p.sleep.insomnia)],[L('Дневная сонливость','Күндізгі ұйқышылдық'),lab('freq',p.sleep.sleepy)],[L('Сменная или ночная работа','Ауысымдық не түнгі жұмыс'),lab('yn',p.sleep.shift)]);
+  return{pass:pass,risks:risks(),spheres:[[L('Питание','Тамақтану'),food],[L('Курение','Темекі шегу'),smoke],[L('Алкоголь','Алкоголь'),alc],[L('Сон','Ұйқы'),sl]]};
+}
+const lvlName=l=>l==='crit'?L('высокий риск','қауіп жоғары'):l==='warn'?L('внимание','назар аудару'):L('норма','қалыпты');
+const DISC=()=>L('Данные введены пациентом самостоятельно. Это оценка образа жизни, а не медицинский диагноз.','Деректерді пациент өзі енгізген. Бұл өмір салтын бағалау, медициналық диагноз емес.');
+function summaryText(forAI){
+  const s=summary(),o=[];
+  if(!forAI)o.push(L('АНАМНЕЗ ОБРАЗА ЖИЗНИ','ӨМІР САЛТЫ АНАМНЕЗІ')+' · '+parse(TODAY()).toLocaleDateString(loc()),'');
+  s.pass.forEach(r=>o.push(r[0]+': '+r[1]));
+  o.push('',L('ФАКТОРЫ РИСКА','ҚАУІП ФАКТОРЛАРЫ'));
+  s.risks.forEach(r=>o.push('- ['+lvlName(r.lvl)+'] '+r.t+(r.d?' ('+r.d+')':'')));
+  s.spheres.forEach(sp=>{o.push('',sp[0].toUpperCase());sp[1].forEach(r=>o.push(r[0]+': '+r[1]))});
+  if(!forAI){if(S.ai&&S.ai.doctor)o.push('',L('ВЫВОД ИИ','ЖИ ҚОРЫТЫНДЫСЫ'),S.ai.doctor);o.push('',DISC())}
+  return o.join('\n');
+}
+
+/* ---------- small html helpers ---------- */
+const fid=n=>'f-'+n.replace(/\./g,'-');
+const chips=(type,name,opts,val)=>'<div class="chips">'+opts.map(o=>{const on=type==='radio'?String(val)===String(o[0]):(val||[]).indexOf(o[0])>=0;
+  return '<label class="chip"><input type="'+type+'" name="'+name+'" value="'+o[0]+'" id="'+fid(name)+'-'+o[0]+'"'+(on?' checked':'')+'><span>'+esc(o[1])+'</span></label>'}).join('')+'</div>';
+const field=(label,inner,hint,forId)=>'<div class="field">'+(forId?'<label class="lab" for="'+forId+'">'+label+'</label>':'<div class="lab">'+label+'</div>')+inner+(hint?'<div class="hint">'+hint+'</div>':'')+'</div>';
+const numIn=(name,val,attr)=>'<input class="inp" type="number" inputmode="decimal" name="'+name+'" id="'+fid(name)+'" value="'+esc(val)+'" '+(attr||'')+'>';
+const kv=rows=>'<dl class="kv">'+rows.map(r=>'<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>').join('')+'</dl>';
+const riskHTML=list=>'<div class="risks">'+list.map(r=>'<div class="risk '+r.lvl+'"><span class="mk" aria-hidden="true">'+(r.lvl==='ok'?'✓':'!')+'</span><div><b>'+esc(r.t)+'</b><small>'+esc(lvlName(r.lvl))+(r.d?' · '+esc(r.d):'')+'</small></div></div>').join('')+'</div>';
+const dateLabel=(d,o)=>parse(d).toLocaleDateString(loc(),o||{day:'numeric',month:'long'});
+let toastT=null;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},2200)}
+
+/* ---------- welcome + wizard ---------- */
+function langSeg(){return '<div class="seg" role="group" aria-label="Язык"><button data-act="lang" data-v="ru" class="'+(S.lang==='ru'?'on':'')+'">Русский</button><button data-act="lang" data-v="kk" class="'+(S.lang==='kk'?'on':'')+'">Қазақша</button></div>'}
+function welcomeHTML(){
+  return '<div class="top"><div class="brand">Сау<i>лық</i></div>'+langSeg()+'</div>'+
+  '<div class="hero"><h1>'+L('Анамнез образа жизни, который готов до приёма','Қабылдауға дейін дайын тұратын өмір салты анамнезі')+'</h1>'+
+  '<p class="muted">'+L('Записывайте питание, курение, алкоголь и сон по минуте в день. Приложение посчитает показатели, покажет риски и соберёт сводку для врача.','Тамақтану, темекі, алкоголь және ұйқыны күніне бір минутта жазып отырыңыз. Қосымша көрсеткіштерді есептеп, қауіптерді көрсетеді және дәрігерге арналған қорытынды жасайды.')+'</p></div>'+
+  '<div class="spheres"><div><b>'+L('Питание','Тамақтану')+'</b><span>'+L('калории и БЖУ по тексту или фото','мәтін не фото бойынша калория')+'</span></div><div><b>'+L('Курение','Темекі шегу')+'</b><span>'+L('сигареты в день, пачко-лет','күніне темекі, қорап-жыл')+'</span></div><div><b>'+L('Алкоголь','Алкоголь')+'</b><span>'+L('стандартные дозы, AUDIT-C','стандартты доза, AUDIT-C')+'</span></div><div><b>'+L('Сон','Ұйқы')+'</b><span>'+L('длительность и режим','ұзақтығы мен режимі')+'</span></div></div>'+
+  '<label class="check" for="consent"><input type="checkbox" id="consent" data-ch="consent"'+(ui.consent?' checked':'')+'><span>'+L('Согласен(на) на обработку моих данных о здоровье и на их обезличенную передачу ИИ-модели для анализа. Мне 18 лет или больше.','Денсаулығым туралы деректерді өңдеуге және оларды талдау үшін ЖИ моделіне иесіздендірілген түрде беруге келісемін. Жасым 18-де немесе одан үлкен.')+'</span></label>'+
+  '<div class="btns"><button class="btn pri" data-act="start"'+(ui.consent?'':' disabled')+' id="startBtn">'+L('Заполнить анкету, 5 минут','Сауалнаманы толтыру, 5 минут')+'</button><button class="btn" data-act="demo">'+L('Посмотреть на примере','Мысалдан көру')+'</button></div>'+
+  '<p class="small muted">'+L('Приложение не ставит диагнозов и не назначает лечение.','Қосымша диагноз қоймайды және ем тағайындамайды.')+'</p>';
+}
+function wizardHTML(){
+  const w=ui.wizard,d=w.draft,st=w.step,titles=[L('О вас','Сіз туралы'),L('Питание','Тамақтану'),L('Курение','Темекі шегу'),L('Алкоголь','Алкоголь'),L('Сон','Ұйқы')];
+  let b='';
+  if(st===0)b=field(L('Пол','Жынысы'),chips('radio','sex',[['m',L('Мужской','Ер')],['f',L('Женский','Әйел')]],d.sex))+
+    '<div class="two">'+field(L('Год рождения','Туған жылы'),numIn('birth',d.birth,'min="1920" max="2012" placeholder="1990"'),'',fid('birth'))+field(L('Рост, см','Бойы, см'),numIn('height',d.height,'min="100" max="230" placeholder="170"'),'',fid('height'))+'</div>'+
+    field(L('Вес, кг','Салмағы, кг'),numIn('weight',d.weight,'min="30" max="300" step="0.1" placeholder="70"'),'',fid('weight'))+
+    field(L('Физическая активность','Дене белсенділігі'),chips('radio','activity',O.activity(),d.activity))+
+    field(L('Хронические болезни','Созылмалы аурулар'),chips('checkbox','chronic',O.chronic(),d.chronic),L('Пропустите, если нет','Жоқ болса, өткізіп жіберіңіз'))+
+    field(L('Лекарства, которые принимаете постоянно','Тұрақты қабылдайтын дәрілер'),'<input class="inp" type="text" name="meds" id="f-meds" value="'+esc(d.meds)+'" placeholder="'+L('Например: лизиноприл 10 мг','Мысалы: лизиноприл 10 мг')+'">','','f-meds')+
+    field(L('У близких родственников были','Жақын туыстарда болған'),chips('checkbox','family',O.family(),d.family));
+  if(st===1)b=field(L('Тип питания','Тамақтану түрі'),chips('radio','diet.type',O.diet(),d.diet.type))+
+    field(L('Сколько раз в день едите','Күніне неше рет тамақтанасыз'),numIn('diet.meals',d.diet.meals,'min="1" max="8"'),'',fid('diet.meals'))+
+    field(L('Фастфуд в неделю','Фастфуд, аптасына'),chips('radio','diet.fastfood',O.fastfood(),d.diet.fastfood))+
+    field(L('Сладкие напитки: газировка, соки, энергетики','Тәтті сусындар: газдалған су, шырын, энергетик'),chips('radio','diet.sugary',O.sugary(),d.diet.sugary))+
+    field(L('Овощи и фрукты в день','Көкөніс пен жеміс, күніне'),chips('radio','diet.veg',O.veg(),d.diet.veg));
+  if(st===2){b=field(L('Курите ли вы?','Темекі шегесіз бе?'),chips('radio','smoke.status',O.smoke(),d.smoke.status));
+    if(d.smoke.status!=='never'){b+=field(L('Что именно','Нені шегесіз'),chips('checkbox','smoke.kinds',O.kinds(),d.smoke.kinds))+
+      '<div class="two">'+field(L('С какого возраста','Неше жастан бастап'),numIn('smoke.startAge',d.smoke.startAge,'min="8" max="90"'),'',fid('smoke.startAge'))+
+      (d.smoke.status==='former'?field(L('В каком возрасте бросили','Неше жаста тастадыңыз'),numIn('smoke.quitAge',d.smoke.quitAge,'min="8" max="100"'),'',fid('smoke.quitAge')):field(L('Сигарет в день','Күніне неше темекі'),numIn('smoke.perDay',d.smoke.perDay,'min="0" max="100"'),'',fid('smoke.perDay')))+'</div>'+
+      (d.smoke.status==='former'?field(L('Сколько сигарет в день курили','Күніне неше темекі шектіңіз'),numIn('smoke.perDay',d.smoke.perDay,'min="0" max="100"'),'',fid('smoke.perDay')):'')+
+      field(L('Попытки бросить','Тастау әрекеттері'),chips('radio','smoke.attempts',O.attempts(),d.smoke.attempts))}}
+  if(st===3)b='<p class="hint">'+L('1 доза — это 250 мл пива, 100 мл вина или 30 мл водки.','1 доза — 250 мл сыра, 100 мл шарап немесе 30 мл арақ.')+'</p>'+
+    field(L('Как часто вы употребляете алкоголь?','Алкогольді қаншалықты жиі ішесіз?'),chips('radio','alc.q1',O.q1(),d.alc.q1))+
+    (d.alc.q1>0?field(L('Сколько доз в обычный день, когда пьёте?','Ішкен күні әдетте неше доза ішесіз?'),chips('radio','alc.q2',O.q2(),d.alc.q2))+
+    field(L('Как часто выпиваете 6 и более доз за один раз?','Бір жолда 6 және одан көп дозаны қаншалықты жиі ішесіз?'),chips('radio','alc.q3',O.q3(),d.alc.q3)):'');
+  if(st===4)b='<div class="two">'+field(L('Обычно ложусь','Әдетте жатамын'),'<input class="inp" type="time" name="sleep.bed" id="f-sleep-bed" value="'+esc(d.sleep.bed)+'">','','f-sleep-bed')+field(L('Обычно встаю','Әдетте тұрамын'),'<input class="inp" type="time" name="sleep.wake" id="f-sleep-wake" value="'+esc(d.sleep.wake)+'">','','f-sleep-wake')+'</div>'+
+    field(L('Храп','Қорылдау'),chips('radio','sleep.snore',O.freq(),d.sleep.snore))+field(L('Трудно заснуть','Ұйықтап кету қиын'),chips('radio','sleep.insomnia',O.freq(),d.sleep.insomnia))+
+    field(L('Сонливость днём','Күндіз ұйқышылдық'),chips('radio','sleep.sleepy',O.freq(),d.sleep.sleepy))+field(L('Сменная или ночная работа','Ауысымдық не түнгі жұмыс'),chips('radio','sleep.shift',O.yn(),d.sleep.shift));
+  return '<div class="top"><div class="brand">Сау<i>лық</i></div><span class="muted small">'+L('Шаг ','Қадам ')+(st+1)+L(' из 5',' / 5')+'</span></div>'+
+    '<div class="progress">'+[0,1,2,3,4].map(i=>'<i class="'+(i<=st?'on':'')+'"></i>').join('')+'</div><h1>'+titles[st]+'</h1>'+
+    '<form id="wform" class="card" novalidate>'+b+'</form><div class="status err" id="werr"></div>'+
+    '<div class="wnav"><button class="btn" data-act="wback">'+(st===0?L('Отмена','Бас тарту'):L('Назад','Артқа'))+'</button><button class="btn pri" data-act="wnext">'+(st===4?L('Готово','Дайын'):L('Далее','Әрі қарай'))+'</button></div>';
+}
+function setP(o,path,v){const a=path.split('.');for(let i=0;i<a.length-1;i++)o=o[a[i]];o[a[a.length-1]]=v}
+function collect(){
+  const f=$('#wform');if(!f||!ui.wizard)return;const dr=ui.wizard.draft,chk={};
+  f.querySelectorAll('input').forEach(el=>{if(!el.name)return;
+    if(el.type==='radio'){if(el.checked)setP(dr,el.name,/^-?\d+(\.\d+)?$/.test(el.value)?Number(el.value):el.value)}
+    else if(el.type==='checkbox'){if(!chk[el.name]){chk[el.name]=[];setP(dr,el.name,chk[el.name])}if(el.checked)chk[el.name].push(el.value)}
+    else if(el.type==='number')setP(dr,el.name,el.value===''?'':Number(el.value));
+    else setP(dr,el.name,el.value)});
+}
+
+/* ---------- today ---------- */
+function todayHTML(){
+  const d=ui.date,D=S.days[d]||{meals:[],cig:0,alt:0,drinks:[],sleep:{}},m=metrics(),kc=kcalOf(D)||0,isT=d===TODAY();
+  const P=D.meals.reduce((a,x)=>a+(+x.p||0),0),F=D.meals.reduce((a,x)=>a+(+x.f||0),0),C=D.meals.reduce((a,x)=>a+(+x.c||0),0);
+  const pct=Math.min(100,Math.round(kc/m.tdee*100)),sl=D.sleep||{},h=sleepH(sl),dz=dosesOf(D),alt=(S.profile.smoke.kinds||[]).some(k=>k!=='cig')||D.alt>0;
+  let o='';
+  if(S.goal&&S.goal.text)o+='<div class="card goal"><h3>'+L('Цель недели','Апта мақсаты')+'</h3><p><b>'+esc(S.goal.text)+'</b></p></div>';
+  o+='<div class="card"><div class="head"><h2>'+L('Питание','Тамақтану')+'</h2><span class="muted small">'+L('норма ','норма ')+nf(m.tdee)+' ккал</span></div>'+
+    '<div class="big"><span class="num">'+nf(kc)+'</span><span class="muted">ккал'+(kc?' · '+L('Б ','А ')+nf(P)+' · '+L('Ж ','М ')+nf(F)+' · '+L('У ','К ')+nf(C)+' г':'')+'</span></div>'+
+    '<div class="meter'+(kc>m.tdee*1.1?' over':'')+'"><span style="width:'+pct+'%"></span></div>'+
+    (D.meals.length?'<div class="list">'+D.meals.map(x=>'<div class="row"><span class="grow">'+esc(x.name)+'</span><span class="val">'+nf(x.kcal)+' ккал</span><button class="x" data-act="delMeal" data-id="'+x.id+'" aria-label="'+L('Удалить','Жою')+'">×</button></div>').join('')+'</div>':'')+
+    '<button class="btn soft" data-act="food">+ '+L('Добавить еду','Тамақ қосу')+'</button></div>';
+  o+='<div class="card"><div class="head"><h2>'+L('Сон','Ұйқы')+'</h2><span class="muted small" id="sleepDur">'+(h!=null?nf(h,1)+L(' ч',' сағ'):L('ночь перед этим днём','осы күннің алдындағы түн'))+'</span></div>'+
+    '<div class="two">'+field(L('Лёг(ла)','Жаттым'),'<input class="inp" type="time" id="sl-bed" data-ch="sleep" data-k="bed" value="'+esc(sl.bed||'')+'">','','sl-bed')+field(L('Встал(а)','Тұрдым'),'<input class="inp" type="time" id="sl-wake" data-ch="sleep" data-k="wake" value="'+esc(sl.wake||'')+'">','','sl-wake')+'</div>'+
+    '<div class="field"><div class="lab">'+L('Качество сна','Ұйқы сапасы')+'</div><div class="stars">'+[1,2,3,4,5].map(i=>'<button data-act="q" data-v="'+i+'" class="'+((sl.q||0)>=i?'on':'')+'" aria-label="'+i+'">★</button>').join('')+'</div></div></div>';
+  o+='<div class="card"><div class="head"><h2>'+L('Курение','Темекі шегу')+'</h2>'+(S.profile.smoke.status==='never'&&!D.cig?'<span class="muted small">'+L('по анкете не курите','сауалнама бойынша шекпейсіз')+'</span>':'')+'</div>'+
+    '<div class="stepper"><button data-act="cig" data-v="-1" aria-label="−1">−</button><span class="num">'+(D.cig||0)+'</span><button class="plus" data-act="cig" data-v="1" aria-label="+1">+</button><span class="muted">'+L('сигарет за день','темекі, бір күнде')+'</span></div>'+
+    (alt?'<div class="stepper"><button data-act="alt" data-v="-1" aria-label="−1">−</button><span class="num">'+(D.alt||0)+'</span><button class="plus" data-act="alt" data-v="1" aria-label="+1">+</button><span class="muted">'+L('вейп, кальян, насвай: раз','вейп, қорқор, насыбай: рет')+'</span></div>':'')+'</div>';
+  o+='<div class="card"><div class="head"><h2>'+L('Алкоголь','Алкоголь')+'</h2><span class="muted small">'+(dz?nf(dz,1)+L(' станд. доз',' станд. доза'):L('сегодня не было','бүгін болған жоқ'))+'</span></div>'+
+    (D.drinks.length?'<div class="list">'+D.drinks.map(x=>'<div class="row"><span class="grow">'+esc(drinkName(x))+'</span><span class="val">'+nf(dose(x),1)+L(' доз',' доза')+'</span><button class="x" data-act="delDrink" data-id="'+x.id+'" aria-label="'+L('Удалить','Жою')+'">×</button></div>').join('')+'</div>':'')+
+    '<div class="chips">'+Object.keys(DRINKS).map(k=>'<button class="chipbtn" data-act="drink" data-k="'+k+'">+ '+L(DRINKS[k].ru,DRINKS[k].kk)+'</button>').join('')+'<button class="chipbtn" data-act="drinkOther">+ '+L('Другое','Басқа')+'</button></div></div>';
+  const lw=S.weights[S.weights.length-1];
+  if(isT&&!S.demo&&(!lw||lw.d<=addD(TODAY(),-7)))o+='<div class="card"><h2>'+L('Вес на этой неделе','Осы аптадағы салмақ')+'</h2><div class="two"><input class="inp" type="number" inputmode="decimal" id="wk-weight" step="0.1" placeholder="'+nf(m.w,1)+'" aria-label="'+L('Вес, кг','Салмағы, кг')+'"><button class="btn" data-act="saveWeight">'+L('Сохранить','Сақтау')+'</button></div></div>';
+  return o;
+}
+
+/* ---------- charts ---------- */
+function niceMax(v){if(v<=0)return 1;const e=Math.pow(10,Math.floor(Math.log10(v))),f=v/e;return (f<=1?1:f<=2?2:f<=4?4:f<=5?5:f<=8?8:10)*e}
+function chart(vals,o){
+  const n=vals.length,W=340,H=140,l=36,r=6,t=14,b=22,pw=W-l-r,ph=H-t-b;
+  const mx=niceMax(Math.max(o.ref||0,o.min||0,Math.max.apply(null,vals.map(x=>x.v||0))));
+  const Y=v=>t+ph-v/mx*ph,bw=pw/n,dg=mx<10?1:0;
+  let s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(o.label)+'">';
+  [0,mx/2,mx].forEach(tk=>{s+='<line class="grid" x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(tk)+'" y2="'+Y(tk)+'"/><text class="ax" x="'+(l-6)+'" y="'+(Y(tk)+3.5)+'" text-anchor="end">'+nf(tk,dg)+'</text>'});
+  vals.forEach((x,i)=>{const x0=l+i*bw+1,w=Math.max(1,bw-2);
+    if(x.v>0){const h=Math.max(2,x.v/mx*ph),rr=Math.min(4,w/2,h),y0=t+ph-h;
+      s+='<path class="bar" d="M'+x0+' '+(t+ph)+'V'+(y0+rr)+'Q'+x0+' '+y0+' '+(x0+rr)+' '+y0+'H'+(x0+w-rr)+'Q'+(x0+w)+' '+y0+' '+(x0+w)+' '+(y0+rr)+'V'+(t+ph)+'Z"/>'}
+    else if(x.v===0)s+='<rect class="zero" x="'+x0+'" y="'+(t+ph-1.5)+'" width="'+w+'" height="1.5"/>';
+    const show=n<=7||(n-1-i)%7===0;
+    if(show)s+='<text class="ax" x="'+(x0+w/2)+'" y="'+(H-6)+'" text-anchor="middle">'+esc(n<=7?dateLabel(x.d,{weekday:'short'}):dateLabel(x.d,{day:'numeric',month:'numeric'}))+'</text>';
+    s+='<rect class="hit" x="'+(l+i*bw)+'" y="'+t+'" width="'+bw+'" height="'+ph+'" data-tip="'+esc(dateLabel(x.d)+': '+(x.v==null?L('нет записи','жазба жоқ'):nf(x.v,o.dg||0)+' '+o.unit))+'"/>'});
+  if(o.ref)s+='<line class="ref" x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(o.ref)+'" y2="'+Y(o.ref)+'"/><text class="ax" x="'+(W-r)+'" y="'+(Y(o.ref)-4)+'" text-anchor="end">'+esc(o.refLabel)+'</text>';
+  s+='</svg><details class="tbl"><summary>'+L('Таблица','Кесте')+'</summary><table>'+vals.slice().reverse().map(x=>'<tr><td>'+esc(dateLabel(x.d))+'</td><td>'+(x.v==null?'—':nf(x.v,o.dg||0)+' '+o.unit)+'</td></tr>').join('')+'</table></details>';
+  return s;
+}
+function statsHTML(){
+  const n=ui.range,ds=lastDays(n),m=metrics(),s=stats(n);
+  const ser=f=>ds.map(d=>({d:d,v:f(S.days[d])}));
+  const card=(title,big,sub,ch)=>'<div class="card"><div class="head"><h2>'+title+'</h2></div><div class="big"><span class="num">'+big+'</span><span class="muted">'+sub+'</span></div>'+ch+'</div>';
+  let o='<div class="head"><h1>'+L('Статистика','Статистика')+'</h1><div class="seg"><button data-act="range" data-v="7" class="'+(n===7?'on':'')+'">'+L('7 дней','7 күн')+'</button><button data-act="range" data-v="30" class="'+(n===30?'on':'')+'">'+L('30 дней','30 күн')+'</button></div></div>';
+  o+=aiHTML();
+  o+=card(L('Питание','Тамақтану'),s.kcal!=null?nf(s.kcal):'—',L('ккал в день в среднем','ккал, күніне орташа'),chart(ser(D=>kcalOf(D)),{unit:'ккал',ref:m.tdee,refLabel:L('норма ','норма ')+nf(m.tdee),label:L('Калории по дням','Күндер бойынша калория')}));
+  o+=card(L('Курение','Темекі шегу'),s.cig!=null?nf(s.cig,1):'—',L('сигарет в день в среднем','темекі, күніне орташа'),chart(ser(D=>D?(D.cig||0):null),{unit:L('сиг.','тем.'),min:5,label:L('Сигареты по дням','Күндер бойынша темекі')}));
+  o+=card(L('Алкоголь','Алкоголь'),nf(s.dosesWeek,1),L('стандартных доз в неделю','стандартты доза, аптасына'),chart(ser(D=>D?Math.round(dosesOf(D)*10)/10:null),{unit:L('доз','доза'),min:4,dg:1,label:L('Дозы алкоголя по дням','Күндер бойынша алкоголь')}));
+  o+=card(L('Сон','Ұйқы'),s.sleep!=null?nf(s.sleep,1):'—',L('часов за ночь в среднем','сағат, түніне орташа'),chart(ser(D=>{const h=D?sleepH(D.sleep):null;return h==null?null:Math.round(h*10)/10}),{unit:L('ч','сағ'),ref:7,min:10,dg:1,refLabel:L('минимум 7 ч','кемінде 7 сағ'),label:L('Сон по дням','Күндер бойынша ұйқы')}));
+  return o;
+}
+function aiHTML(){
+  const a=S.ai;let o='<div class="card ai"><div class="head"><h2>'+L('Разбор от ИИ','ЖИ талдауы')+'</h2>'+(a&&a.at?'<span class="muted small">'+dateLabel(a.at)+'</span>':'')+'</div>';
+  if(a&&a.patient){o+='<p>'+esc(a.patient)+'</p>';if(a.tips&&a.tips.length)o+='<ul>'+a.tips.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>'}
+  else o+='<p class="muted">'+L('Модель посмотрит анкету и записи за 30 дней, объяснит главное простым языком и предложит одну цель на неделю.','Модель сауалнама мен 30 күндік жазбаларды қарап, ең маңыздысын қарапайым тілмен түсіндіреді және аптаға бір мақсат ұсынады.')+'</p>';
+  if(S.demo&&!aiFn)o+='';
+  if(aiFn)o+='<button class="btn '+(a?'':'pri')+'" data-act="ai"'+(ui.aiBusy?' disabled':'')+'>'+(ui.aiBusy?L('Анализирую…','Талдап жатырмын…'):a?L('Обновить разбор','Талдауды жаңарту'):L('Получить разбор','Талдау алу'))+'</button>';
+  else if(!a)o+='<p class="small muted">'+L('Анализ ИИ работает, когда приложение открыто в Claude.','ЖИ талдауы қосымша Claude ішінде ашылғанда жұмыс істейді.')+'</p>';
+  if(ui.aiErr)o+='<div class="status err">'+esc(ui.aiErr)+'</div>';
+  return o+'</div>';
+}
+
+/* ---------- anamnez ---------- */
+function anamnezHTML(){
+  const s=summary();
+  let o='<div class="head"><h1>'+L('Мой анамнез','Менің анамнезім')+'</h1></div><div class="card doc"><div><h2>'+L('Анамнез образа жизни','Өмір салты анамнезі')+'</h2><div class="stamp">'+L('Сформирован ','Жасалған күні: ')+dateLabel(TODAY(),{day:'numeric',month:'long',year:'numeric'})+'</div></div>'+kv(s.pass)+
+    '<section><h3>'+L('Факторы риска','Қауіп факторлары')+'</h3>'+riskHTML(s.risks)+'</section>';
+  s.spheres.forEach(sp=>{o+='<section><h3>'+esc(sp[0])+'</h3>'+kv(sp[1])+'</section>'});
+  o+='<section class="ai"><h3>'+L('Вывод ИИ для врача','Дәрігерге арналған ЖИ қорытындысы')+'</h3>'+(S.ai&&S.ai.doctor?'<p>'+esc(S.ai.doctor)+'</p>':'<p class="muted">'+L('Пока не сформирован.','Әзірге жасалған жоқ.')+'</p>')+
+    (aiFn?'<button class="btn sm" data-act="ai"'+(ui.aiBusy?' disabled':'')+'>'+(ui.aiBusy?L('Анализирую…','Талдап жатырмын…'):S.ai?L('Обновить вывод','Қорытындыны жаңарту'):L('Сформировать вывод','Қорытынды жасау'))+'</button>':'')+(ui.aiErr?'<div class="status err">'+esc(ui.aiErr)+'</div>':'')+'</section>'+
+    '<section><p class="small muted">'+DISC()+'</p></section></div>'+
+    '<div class="btns">'+(dl?'<button class="btn pri" data-act="pdf" id="pdfBtn">'+L('Скачать PDF','PDF жүктеу')+'</button>':'')+'<button class="btn" data-act="copy">'+L('Скопировать текст','Мәтінді көшіру')+'</button></div><textarea class="inp" id="copyArea" hidden readonly rows="8" aria-label="'+L('Текст сводки','Қорытынды мәтіні')+'"></textarea>';
+  return o;
+}
+
+/* ---------- profile ---------- */
+function profileHTML(){
+  const p=S.profile,m=metrics();
+  return '<div class="head"><h1>'+L('Профиль','Профиль')+'</h1></div>'+
+    '<div class="card">'+kv([[L('Пол, возраст','Жынысы, жасы'),(p.sex==='m'?L('мужской','ер'):L('женский','әйел'))+', '+years(m.age)],[L('Рост и вес','Бойы мен салмағы'),p.height+' см, '+nf(m.w,1)+' кг'],[L('Норма калорий','Калория нормасы'),nf(m.tdee)+' ккал'],[L('Курение','Темекі шегу'),lab('smoke',p.smoke.status)],['AUDIT-C',String(m.audit)]])+
+    '<button class="btn" data-act="edit">'+L('Изменить анкету','Сауалнаманы өзгерту')+'</button></div>'+
+    '<div class="card"><h2>'+L('Язык','Тіл')+'</h2>'+langSeg()+'</div>'+
+    '<div class="card"><h2>'+L('Мои данные','Менің деректерім')+'</h2><p class="muted small">'+(S.demo?L('Сейчас открыт пример с вымышленными данными. Они нигде не сохраняются.','Қазір ойдан шығарылған деректері бар мысал ашық. Олар еш жерде сақталмайды.'):sync==='cloud'?L('Записи хранятся в вашем личном разделе и видны только вам. В ИИ-модель уходят только возраст, пол и сами записи, без имени и контактов.','Жазбалар жеке бөліміңізде сақталады және тек сізге көрінеді. ЖИ моделіне тек жас, жыныс және жазбалар жіберіледі, аты-жөні мен байланыс деректерінсіз.'):L('Записи хранятся только в этом браузере на этом устройстве. В ИИ-модель уходят только возраст, пол и сами записи.','Жазбалар тек осы құрылғыдағы осы браузерде сақталады. ЖИ моделіне тек жас, жыныс және жазбалар жіберіледі.'))+'</p>'+
+    (S.demo?'<button class="btn pri" data-act="exitDemo">'+L('Выйти из примера','Мысалдан шығу')+'</button>':ui.confirmDel?'<p><b>'+L('Удалить анкету и все записи без возможности восстановления?','Сауалнама мен барлық жазбаны қайтарусыз жою керек пе?')+'</b></p><div class="btns"><button class="btn danger" data-act="delAll">'+L('Да, удалить всё','Иә, бәрін жою')+'</button><button class="btn" data-act="delCancel">'+L('Отмена','Бас тарту')+'</button></div>':'<button class="btn danger" data-act="delAsk">'+L('Удалить все мои данные','Барлық деректерімді жою')+'</button>')+'</div>'+
+    '<p class="small muted">'+L('Саулық оценивает образ жизни и риски, но не ставит диагнозов и не назначает лечение. Пороги рисков предварительные и требуют проверки врачом.','Саулық өмір салты мен қауіптерді бағалайды, бірақ диагноз қоймайды және ем тағайындамайды. Қауіп шектері алдын ала берілген, дәрігердің тексеруін қажет етеді.')+'</p>';
+}
+
+/* ---------- render ---------- */
+const TABS=()=>[['today',L('Сегодня','Бүгін'),'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'],['stats',L('Статистика','Статистика'),'<path d="M6 20v-6M12 20V5M18 20v-9"/>'],['anamnez',L('Анамнез','Анамнез'),'<path d="M7 3h8l4 4v14H7z"/><path d="M10 12h6M10 16h6M10 8h3"/>'],['profile',L('Профиль','Профиль'),'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.500 2 8 6"/>']];
+function render(){
+  const app=$('#app'),tb=$('#tabbar');
+  if(ui.wizard){app.className='plain';tb.hidden=true;app.innerHTML=wizardHTML();return}
+  if(!S.profile){app.className='plain';tb.hidden=true;app.innerHTML=welcomeHTML();return}
+  app.className='';tb.hidden=false;
+  $('#tabs').innerHTML=TABS().map(t=>'<a href="#'+t[0]+'" class="'+(ui.tab===t[0]?'on':'')+'"'+(ui.tab===t[0]?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+t[2]+'</svg>'+t[1]+'</a>').join('');
+  let top='<div class="top"><div class="brand">Сау<i>лық</i></div>';
+  if(ui.tab==='today'){const isT=ui.date===TODAY();top+='<div class="datenav"><button class="ic" data-act="prev" aria-label="'+L('Предыдущий день','Алдыңғы күн')+'">‹</button><b>'+(isT?L('Сегодня, ','Бүгін, '):'')+dateLabel(ui.date)+'</b><button class="ic" data-act="next" aria-label="'+L('Следующий день','Келесі күн')+'"'+(isT?' disabled':'')+'>›</button></div>'}
+  top+='</div>';
+  if(S.demo)top+='<div class="banner"><span>'+L('Это пример: Арман, 42 года. Данные вымышленные.','Бұл мысал: Арман, 42 жаста. Деректер ойдан шығарылған.')+'</span><button class="btn sm" data-act="exitDemo">'+L('Начать своё','Өзімдікін бастау')+'</button></div>';
+  app.innerHTML=top+(ui.tab==='stats'?statsHTML():ui.tab==='anamnez'?anamnezHTML():ui.tab==='profile'?profileHTML():todayHTML());
+}
+
+/* ---------- sheets ---------- */
+function closeSheet(){ui.sheet=null;$('#sheet').innerHTML='';render()}
+function foodSheet(){
+  ui.sheet={type:'food',items:[]};
+  $('#sheet').innerHTML='<div class="overlay" data-act="overlay"><div class="sheet" role="dialog" aria-modal="true" aria-label="'+L('Добавить еду','Тамақ қосу')+'">'+
+    '<div class="head"><h2>'+L('Добавить еду','Тамақ қосу')+'</h2><button class="btn sm" data-act="closeSheet">'+L('Готово','Дайын')+'</button></div>'+
+    (aiFn?'<div class="card"><label class="lab" for="food-text">'+L('Опишите, что съели','Не жегеніңізді жазыңыз')+'</label><textarea class="inp" id="food-text" placeholder="'+L('Например: тарелка плова, два баурсака и чай с молоком','Мысалы: бір табақ палау, екі бауырсақ және сүт қосылған шай')+'"></textarea>'+
+      (aiImg?'<label class="lab" for="food-photo">'+L('Или приложите фото тарелки','Немесе табақтың фотосын қосыңыз')+'</label><input class="inp" type="file" id="food-photo" accept="image/*">':'')+
+      '<button class="btn pri" data-act="recog" id="recogBtn">'+L('Посчитать калории','Калорияны есептеу')+'</button><div class="status" id="food-status"></div><div id="food-res"></div></div>':'')+
+    '<div class="card"><label class="lab" for="dish-q">'+L('Частые блюда','Жиі кездесетін тағамдар')+'</label><input class="inp" type="search" id="dish-q" data-in="dishq" placeholder="'+L('Поиск: плов, манты…','Іздеу: палау, мәнті…')+'"><div class="list" id="dish-list">'+dishList('')+'</div></div>'+
+    '<div class="card"><div class="lab">'+L('Вручную','Қолмен')+'</div><div class="two"><input class="inp" type="text" id="man-name" placeholder="'+L('Название','Атауы')+'" aria-label="'+L('Название','Атауы')+'"><input class="inp" type="number" inputmode="numeric" id="man-kcal" placeholder="ккал" aria-label="ккал"></div><button class="btn" data-act="manAdd">'+L('Добавить','Қосу')+'</button></div></div></div>';
+}
+function dishList(q){
+  q=q.trim().toLowerCase();const out=[];
+  DISHES.forEach((x,i)=>{if(q&&(x[0]+' '+x[1]).toLowerCase().indexOf(q)<0)return;if(!q&&out.length>=8)return;
+    out.push('<div class="row"><span class="grow">'+esc(L(x[0],x[1]))+'</span><span class="val">'+x[2]+' ккал</span><button class="btn sm soft" data-act="dish" data-i="'+i+'">+</button></div>')});
+  return out.join('')||'<p class="muted small">'+L('Не нашлось. Опишите блюдо текстом выше или добавьте вручную.','Табылмады. Тағамды жоғарыда мәтінмен жазыңыз не қолмен қосыңыз.')+'</p>';
+}
+function addMeal(m){const D=day(ui.date,true);D.meals.push({id:uid(),name:String(m.name).slice(0,80),kcal:Math.round(+m.kcal||0),p:Math.round(+m.p||0),f:Math.round(+m.f||0),c:Math.round(+m.c||0)});touchDay(ui.date)}
+function resHTML(){
+  const it=ui.sheet.items;if(!it.length)return '';
+  return '<div class="list">'+it.map((x,i)=>'<div class="row"><span class="grow">'+esc(x.name)+(x.grams?' <span class="muted small">'+nf(x.grams)+' г</span>':'')+'</span><input class="inp" style="width:92px;min-height:38px;padding:6px 8px" type="number" inputmode="numeric" value="'+Math.round(x.kcal)+'" data-in="reskcal" data-i="'+i+'" id="res-k-'+i+'" aria-label="ккал"><button class="x" data-act="resDel" data-i="'+i+'" aria-label="'+L('Удалить','Жою')+'">×</button></div>').join('')+'</div><button class="btn pri" data-act="resAdd">'+L('Добавить в дневник','Күнделікке қосу')+'</button>';
+}
+function aiError(e){const c=e&&e.code;return c==='not_granted'?L('Доступ к ИИ не разрешён. Можно добавить блюдо из списка или вручную.','ЖИ-ге рұқсат берілмеген. Тағамды тізімнен не қолмен қосуға болады.'):c==='rate_limited'?L('Слишком много запросов. Попробуйте через минуту.','Сұраныс тым көп. Бір минуттан кейін қайталаңыз.'):L('Не получилось получить ответ ИИ. Попробуйте ещё раз.','ЖИ жауабын алу мүмкін болмады. Қайталап көріңіз.')}
+async function recognize(){
+  const txt=$('#food-text').value.trim(),ph=$('#food-photo'),files=ph&&ph.files&&ph.files.length?ph.files:null,st=$('#food-status'),btn=$('#recogBtn');
+  if(!txt&&!files){st.className='status err';st.textContent=L('Напишите, что вы съели, или приложите фото.','Не жегеніңізді жазыңыз немесе фото қосыңыз.');return}
+  btn.disabled=true;st.className='status';st.textContent=L('Считаю…','Есептеп жатырмын…');
+  const prompt='Ты нутрициолог. Пользователь из Казахстана записывает приём пищи в дневник питания.'+(txt?'\nОписание от пользователя: «'+txt+'»':'')+(files?'\nК сообщению приложено фото еды: определи блюда и размер порций по фото.':'')+
+    '\nОцени каждое блюдо или продукт отдельно. Если вес не указан, бери обычную порцию. Ответь только JSON-массивом объектов {"name": строка, "grams": число, "kcal": число, "protein": число, "fat": число, "carbs": число}. Названия блюд пиши '+L('на русском языке','на казахском языке')+'. Пример: [{"name":"Плов","grams":300,"kcal":540,"protein":18,"fat":24,"carbs":62}]';
+  try{
+    const opt={};if(files)opt.images=files;
+    let res=await aiFn.json(prompt,opt);if(res&&!Array.isArray(res)&&Array.isArray(res.items))res=res.items;
+    const items=(Array.isArray(res)?res:[]).filter(x=>x&&x.name&&isFinite(+x.kcal)).slice(0,12).map(x=>({name:String(x.name),grams:+x.grams||0,kcal:+x.kcal,p:+x.protein||0,f:+x.fat||0,c:+x.carbs||0}));
+    if(!ui.sheet)return;
+    if(!items.length){st.className='status err';st.textContent=L('Не удалось распознать еду. Уточните описание.','Тағамды тану мүмкін болмады. Сипаттаманы нақтылаңыз.')}
+    else{ui.sheet.items=items;st.textContent=L('Проверьте калории и подтвердите.','Калорияны тексеріп, растаңыз.');$('#food-res').innerHTML=resHTML()}
+  }catch(e){if($('#food-status')){st.className='status err';st.textContent=aiError(e)}}
+  if($('#recogBtn'))btn.disabled=false;
+}
+function drinkSheet(){
+  ui.sheet={type:'drink'};
+  $('#sheet').innerHTML='<div class="overlay" data-act="overlay"><div class="sheet" role="dialog" aria-modal="true" aria-label="'+L('Другой напиток','Басқа сусын')+'"><div class="head"><h2>'+L('Другой напиток','Басқа сусын')+'</h2><button class="btn sm" data-act="closeSheet">'+L('Отмена','Бас тарту')+'</button></div>'+
+    '<div class="card">'+field(L('Название','Атауы'),'<input class="inp" type="text" id="dr-name" placeholder="'+L('Например: шампанское','Мысалы: шампан')+'">','','dr-name')+
+    '<div class="two">'+field(L('Объём, мл','Көлемі, мл'),'<input class="inp" type="number" inputmode="numeric" id="dr-ml" placeholder="200">','','dr-ml')+field(L('Крепость, %','Күштілігі, %'),'<input class="inp" type="number" inputmode="decimal" id="dr-abv" placeholder="12">','','dr-abv')+'</div>'+
+    '<div class="status err" id="dr-err"></div><button class="btn pri" data-act="drinkSave">'+L('Добавить','Қосу')+'</button></div></div></div>';
+}
+
+/* ---------- AI analysis ---------- */
+async function runAI(){
+  if(!aiFn||ui.aiBusy)return;ui.aiBusy=true;ui.aiErr='';render();
+  const prompt='Ты врач-терапевт, специалист по профилактической медицине. Ниже обезличенные данные из дневника образа жизни. Их ввёл сам пользователь из Казахстана.\n\n'+summaryText(true)+
+    '\n\nОтветь только JSON-объектом такого вида: {"patient": "3–4 предложения для самого пользователя простым языком, на «вы»: что главное в его образе жизни и почему это важно", "tips": ["ровно 3 коротких конкретных совета под этого человека"], "goal": "одна измеримая цель на ближайшую неделю, не длиннее 12 слов", "doctor": "вывод для врача, 3–5 предложений медицинским языком: ключевые факторы риска и на что обратить внимание на приёме"}. Не ставь диагнозов и не назначай лекарства. Язык ответа: '+L('русский','казахский')+'.';
+  try{
+    const r=await aiFn.json(prompt,{cache:false});
+    if(!r||!r.patient)throw{code:'bad'};
+    if(!S.demo||true){S.ai={patient:String(r.patient),tips:(Array.isArray(r.tips)?r.tips:[]).slice(0,4).map(String),doctor:String(r.doctor||''),at:TODAY()};
+      if(r.goal)S.goal={text:String(r.goal),from:TODAY()};touch('main')}
+  }catch(e){ui.aiErr=aiError(e)}
+  ui.aiBusy=false;render();
+}
+
+/* ---------- PDF ---------- */
+function loadScript(src){return new Promise((ok,no)=>{if(window.jspdf)return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function makePdf(){
+  const btn=$('#pdfBtn');if(btn)btn.disabled=true;
+  try{
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    try{await document.fonts.ready}catch(e){}
+    const W=1240,H=1754,M=92,pages=[],INK='#0F222B',MUT='#586C77';let x,y;
+    const font=(sz,b)=>(b?'600 ':'400 ')+sz+'px Onest, Arial, sans-serif';
+    const page=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='top';y=M;pages.push(c)};
+    const wrap=(str,maxW)=>{const out=[];String(str).split('\n').forEach(par=>{let line='';par.split(/\s+/).forEach(w=>{const t=line?line+' '+w:w;if(x.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t});out.push(line)});return out};
+    const need=h=>{if(y+h>H-M)page()};
+    const text=(str,o)=>{o=o||{};const sz=o.size||24,lh=Math.round(sz*1.42),ind=o.indent||0;x.font=font(sz,o.bold);const lines=wrap(str,W-2*M-ind);
+      lines.forEach(l=>{need(lh);x.font=font(sz,o.bold);x.fillStyle=o.color||INK;x.fillText(l,M+ind,y);y+=lh});y+=o.gap==null?8:o.gap};
+    const rule=()=>{need(30);y+=8;x.fillStyle='#D9E2E8';x.fillRect(M,y,W-2*M,2);y+=22};
+    const rows=rs=>rs.forEach(r=>{const colW=440;x.font=font(23,false);const a=wrap(r[0],colW-20);x.font=font(23,true);const b=wrap(r[1],W-2*M-colW);const n=Math.max(a.length,b.length),lh=33;need(n*lh+6);
+      for(let i=0;i<n;i++){if(a[i]){x.font=font(23,false);x.fillStyle=MUT;x.fillText(a[i],M,y)}if(b[i]){x.font=font(23,true);x.fillStyle=INK;x.fillText(b[i],M+colW,y)}y+=lh}y+=6});
+    const s=summary();page();
+    text(L('Анамнез образа жизни','Өмір салты анамнезі'),{size:44,bold:true,gap:4});
+    text(L('Сформирован ','Жасалған күні: ')+dateLabel(TODAY(),{day:'numeric',month:'long',year:'numeric'})+' · Саулық',{size:22,color:MUT,gap:18});
+    rows(s.pass);rule();text(L('ФАКТОРЫ РИСКА','ҚАУІП ФАКТОРЛАРЫ'),{size:20,bold:true,color:MUT,gap:12});
+    const colr={crit:'#B93228',warn:'#9A6200',ok:'#1B7F52'};
+    s.risks.forEach(r=>{need(40);x.fillStyle=colr[r.lvl];x.beginPath();x.arc(M+10,y+16,9,0,7);x.fill();text(r.t+' — '+lvlName(r.lvl)+(r.d?' ('+r.d+')':''),{size:23,indent:34,gap:6})});
+    s.spheres.forEach(sp=>{rule();text(sp[0].toUpperCase(),{size:20,bold:true,color:MUT,gap:12});rows(sp[1])});
+    if(S.ai&&S.ai.doctor){rule();text(L('ВЫВОД ИИ ДЛЯ ВРАЧА','ДӘРІГЕРГЕ АРНАЛҒАН ЖИ ҚОРЫТЫНДЫСЫ'),{size:20,bold:true,color:MUT,gap:12});text(S.ai.doctor,{size:23})}
+    rule();text(DISC(),{size:20,color:MUT});
+    const pdf=new window.jspdf.jsPDF({unit:'pt',format:'a4'});
+    pages.forEach((c,i)=>{if(i)pdf.addPage();pdf.addImage(c.toDataURL('image/jpeg',0.9),'JPEG',0,0,595.28,841.89)});
+    await dl.save({filename:'anamnez-'+TODAY()+'.pdf',data:pdf.output('blob')});
+    toast(L('PDF сохранён','PDF сақталды'));
+  }catch(e){if(!e||e.code!=='declined')toast(L('Не удалось сохранить PDF. Скопируйте текст.','PDF сақталмады. Мәтінді көшіріңіз.'))}
+  if($('#pdfBtn'))$('#pdfBtn').disabled=false;
+}
+
+/* ---------- demo ---------- */
+function loadDemo(){
+  const lang=S.lang;S=blank();S.lang=lang;S.demo=true;S.consent=TODAY();
+  S.profile={sex:'m',birth:new Date().getFullYear()-42,height:178,weight:92,activity:1.375,chronic:['htn'],meds:L('лизиноприл 10 мг','лизиноприл 10 мг'),family:['cvd'],
+    diet:{type:'meat',meals:3,fastfood:2,sugary:1,veg:1},smoke:{status:'current',startAge:19,quitAge:'',kinds:['cig'],perDay:15,attempts:1},alc:{q1:3,q2:1,q3:2},sleep:{bed:'00:30',wake:'06:45',snore:2,insomnia:1,sleepy:1,shift:0}};
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};const pick=a=>a[Math.floor(rnd()*a.length)];
+  const mk=i=>{const x=DISHES[i];return{id:uid(),name:L(x[0],x[1]),kcal:x[2],p:x[3],f:x[4],c:x[5]}};
+  lastDays(14).forEach((d,i)=>{const wd=parse(d).getDay(),D={meals:[mk(18),mk(12),mk(11),mk(pick([0,1,3,4,5,14])),mk(12),mk(23),mk(pick([6,24])),mk(pick([13,16,4,21])),mk(2),mk(11)],cig:12+Math.floor(rnd()*8),alt:0,drinks:[],sleep:{}};
+    if(wd===5||wd===6){D.drinks.push({id:uid(),k:'beer'},{id:uid(),k:'beer'});if(wd===6){D.drinks.push({id:uid(),k:'vodka'},{id:uid(),k:'vodka'},{id:uid(),k:'vodka'},{id:uid(),k:'vodka'})}D.drinks.forEach(x=>{x.ml=DRINKS[x.k].ml;x.abv=DRINKS[x.k].abv})}
+    const bed=(wd===6||wd===0?60:15)+Math.floor(rnd()*60),wake=390+Math.floor(rnd()*45)+(wd===0||wd===6?90:0);
+    D.sleep={bed:pad(Math.floor(bed/60))+':'+pad(bed%60),wake:pad(Math.floor(wake/60))+':'+pad(wake%60),q:2+Math.floor(rnd()*3)};
+    if(i===13)D.meals=D.meals.slice(0,3);S.days[d]=D});
+  S.weights=[{d:addD(TODAY(),-13),kg:92.4},{d:addD(TODAY(),-6),kg:92}];
+  S.goal={text:L('Не больше 12 сигарет в день и отбой до 23:30','Күніне 12 темекіден асырмау және 23:30-ға дейін жату'),from:TODAY()};
+  ui.tab='today';ui.date=TODAY();location.hash='today';render();
+}
+
+/* ---------- actions ---------- */
+const A={
+  lang(el){S.lang=el.dataset.v;if(!S.demo)touch('main');render()},
+  start(){if(!ui.consent)return;S.consent=TODAY();ui.wizard={step:0,draft:defProfile(),isNew:true};render();window.scrollTo(0,0)},
+  demo(){loadDemo()},
+  exitDemo(){S=readLocal()||blank();ui.tab='today';ui.consent=false;render();connect()},
+  edit(){if(S.demo){toast(L('В примере анкета не меняется','Мысалда сауалнама өзгермейді'));return}const d=Object.assign(defProfile(),clone(S.profile));d.weight=metrics().w;ui.wizard={step:0,draft:d};render();window.scrollTo(0,0)},
+  wback(){collect();if(ui.wizard.step===0)ui.wizard=null;else ui.wizard.step--;render();window.scrollTo(0,0)},
+  wnext(){collect();const w=ui.wizard,d=w.draft,yr=new Date().getFullYear();
+    if(w.step===0){let e='';if(!d.sex)e=L('Укажите пол.','Жынысыңызды көрсетіңіз.');else if(!(d.birth>=1920&&d.birth<=yr-18))e=L('Укажите год рождения. Приложение рассчитано на взрослых от 18 лет.','Туған жылыңызды көрсетіңіз. Қосымша 18 жастан асқан ересектерге арналған.');
+      else if(!(d.height>=100&&d.height<=230))e=L('Укажите рост в сантиметрах.','Бойыңызды сантиметрмен көрсетіңіз.');else if(!(d.weight>=30&&d.weight<=300))e=L('Укажите вес в килограммах.','Салмағыңызды килограммен көрсетіңіз.');
+      if(e){$('#werr').textContent=e;return}}
+    if(w.step<4){w.step++;render();window.scrollTo(0,0);return}
+    if(d.smoke.status==='never'){d.smoke.kinds=[];d.smoke.perDay='';d.smoke.startAge='';d.smoke.quitAge=''}
+    if(!d.alc.q1){d.alc.q2=0;d.alc.q3=0}
+    const lw=S.weights[S.weights.length-1];if(!lw||lw.kg!==d.weight){S.weights=S.weights.filter(x=>x.d!==TODAY());S.weights.push({d:TODAY(),kg:d.weight})}
+    S.profile=d;ui.wizard=null;touch('main');ui.tab='today';location.hash='today';render();window.scrollTo(0,0)},
+  prev(){ui.date=addD(ui.date,-1);render()},
+  next(){if(ui.date<TODAY()){ui.date=addD(ui.date,1);render()}},
+  range(el){ui.range=+el.dataset.v;render()},
+  food(){foodSheet()},
+  closeSheet(){closeSheet()},
+  overlay(el,ev){if(ev.target===el)closeSheet()},
+  dish(el){const x=DISHES[+el.dataset.i];addMeal({name:L(x[0],x[1]),kcal:x[2],p:x[3],f:x[4],c:x[5]});toast(L('Добавлено: ','Қосылды: ')+L(x[0],x[1]))},
+  manAdd(){const n=$('#man-name').value.trim(),k=+$('#man-kcal').value;if(!n||!(k>0)){toast(L('Укажите название и калории','Атауы мен калориясын көрсетіңіз'));return}addMeal({name:n,kcal:k});$('#man-name').value='';$('#man-kcal').value='';toast(L('Добавлено','Қосылды'))},
+  recog(){recognize()},
+  resDel(el){ui.sheet.items.splice(+el.dataset.i,1);$('#food-res').innerHTML=resHTML()},
+  resAdd(){ui.sheet.items.forEach(x=>{const ratio=x._k&&x.kcal?x._k/x.kcal:1;addMeal({name:x.name+(x.grams?', '+Math.round(x.grams)+' г':''),kcal:x._k||x.kcal,p:x.p*ratio,f:x.f*ratio,c:x.c*ratio})});closeSheet();toast(L('Добавлено в дневник','Күнделікке қосылды'))},
+  delMeal(el){const D=day(ui.date);if(!D)return;D.meals=D.meals.filter(m=>m.id!==el.dataset.id);touchDay(ui.date);render()},
+  cig(el){const D=day(ui.date,true);D.cig=Math.max(0,(D.cig||0)+(+el.dataset.v));touchDay(ui.date);render()},
+  alt(el){const D=day(ui.date,true);D.alt=Math.max(0,(D.alt||0)+(+el.dataset.v));touchDay(ui.date);render()},
+  q(el){const D=day(ui.date,true);D.sleep=D.sleep||{};D.sleep.q=D.sleep.q===+el.dataset.v?0:+el.dataset.v;touchDay(ui.date);render()},
+  drink(el){const k=el.dataset.k,D=day(ui.date,true);D.drinks.push({id:uid(),k:k,ml:DRINKS[k].ml,abv:DRINKS[k].abv});touchDay(ui.date);render()},
+  drinkOther(){drinkSheet()},
+  drinkSave(){const n=$('#dr-name').value.trim(),ml=+$('#dr-ml').value,abv=+$('#dr-abv').value;if(!(ml>0&&ml<=5000)||!(abv>0&&abv<=96)){$('#dr-err').textContent=L('Укажите объём в миллилитрах и крепость в процентах.','Көлемін миллилитрмен, күштілігін пайызбен көрсетіңіз.');return}
+    day(ui.date,true).drinks.push({id:uid(),name:n.slice(0,40),ml:ml,abv:abv});touchDay(ui.date);closeSheet()},
+  delDrink(el){const D=day(ui.date);if(!D)return;D.drinks=D.drinks.filter(m=>m.id!==el.dataset.id);touchDay(ui.date);render()},
+  saveWeight(){const v=+$('#wk-weight').value;if(!(v>=30&&v<=300)){toast(L('Укажите вес в килограммах','Салмағыңызды килограммен көрсетіңіз'));return}S.weights=S.weights.filter(x=>x.d!==TODAY());S.weights.push({d:TODAY(),kg:v});S.profile.weight=v;touch('main');render();toast(L('Вес сохранён','Салмақ сақталды'))},
+  ai(){runAI()},
+  pdf(){makePdf()},
+  copy(){const t=summaryText(false),ta=$('#copyArea');const fb=()=>{ta.hidden=false;ta.value=t;ta.focus();ta.select();toast(L('Выделите и скопируйте текст','Мәтінді белгілеп, көшіріңіз'))};
+    try{navigator.clipboard.writeText(t).then(()=>toast(L('Скопировано','Көшірілді')),fb)}catch(e){fb()}},
+  delAsk(){ui.confirmDel=true;render()},
+  delCancel(){ui.confirmDel=false;render()},
+  delAll(){const ids=Object.keys(S.stamps);if(col)ids.forEach(id=>{chain=chain.then(()=>col.doc(id).delete()).catch(()=>{})});dirty.clear();clearTimeout(flushT);try{localStorage.removeItem(LS)}catch(e){}
+    const lang=S.lang;S=blank();S.lang=lang;ui.confirmDel=false;ui.consent=false;ui.tab='today';render();toast(L('Все данные удалены','Барлық дерек жойылды'))}
+};
+document.addEventListener('click',ev=>{const el=ev.target.closest('[data-act]');if(!el)return;const f=A[el.dataset.act];if(f){if(el.tagName==='BUTTON')ev.preventDefault();f(el,ev)}});
+document.addEventListener('change',ev=>{const el=ev.target;
+  if(el.dataset.ch==='consent'){ui.consent=el.checked;const b=$('#startBtn');if(b)b.disabled=!el.checked;return}
+  if(el.dataset.ch==='sleep'){const D=day(ui.date,true);D.sleep=D.sleep||{};D.sleep[el.dataset.k]=el.value;touchDay(ui.date);const h=sleepH(D.sleep),s=$('#sleepDur');if(s&&h!=null)s.textContent=nf(h,1)+L(' ч',' сағ');return}
+  if(ui.wizard&&(el.name==='smoke.status'||el.name==='alc.q1')){collect();render()}});
+document.addEventListener('input',ev=>{const el=ev.target;
+  if(el.dataset.in==='dishq')$('#dish-list').innerHTML=dishList(el.value);
+  if(el.dataset.in==='reskcal'&&ui.sheet&&ui.sheet.items[+el.dataset.i])ui.sheet.items[+el.dataset.i]._k=+el.value||0});
+document.addEventListener('submit',ev=>ev.preventDefault());
+const tip=$('#tip');
+function showTip(el,ev){tip.textContent=el.dataset.tip;tip.hidden=false;const r=el.getBoundingClientRect();tip.style.left=Math.min(window.innerWidth-90,Math.max(90,ev.clientX||r.left+r.width/2))+'px';tip.style.top=Math.max(40,(ev.clientY||r.top))+'px'}
+document.addEventListener('pointermove',ev=>{const el=ev.target.closest&&ev.target.closest('[data-tip]');if(el)showTip(el,ev);else tip.hidden=true});
+document.addEventListener('pointerdown',ev=>{const el=ev.target.closest&&ev.target.closest('[data-tip]');if(el)showTip(el,ev);else tip.hidden=true});
+function route(){const h=location.hash.slice(1);if(['today','stats','anamnez','profile'].indexOf(h)>=0&&h!==ui.tab){ui.tab=h;ui.confirmDel=false;ui.aiErr='';render();window.scrollTo(0,0)}}
+window.addEventListener('hashchange',route);
+const h0=location.hash.slice(1);if(['today','stats','anamnez','profile'].indexOf(h0)>=0)ui.tab=h0;
+render();connect();
+})();
+</script>
+</body></html>
