@@ -1,4 +1,5 @@
 import { emptyProfile, type Diary, type Day, type Profile } from './model';
+import { visitLimits, visitProgressions } from './visit';
 export const DIARY_KEY = 'saulyq.diary.v2';
 const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const id = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
@@ -26,6 +27,11 @@ function validDay(d: unknown): d is Day {
   if (!d.meals.every(m => object(m) && id(m.id) && typeof m.name === 'string' && m.name.length > 0 && m.name.length <= 200 && ['catalog', 'manual'].includes(m.source as string) && (m.unit === undefined || m.unit === 'g' || m.unit === 'ml') && (m.catalogId === undefined || typeof m.catalogId === 'string') && (m.grams === null || finite(m.grams, 1, 5000)) && finite(m.kcal, 0, 10000) && ['protein', 'fat', 'carbs'].every(k => m[k] === null || finite(m[k], 0, 2000)))) return false;
   return d.drinks.every(m => object(m) && id(m.id) && typeof m.name === 'string' && m.name.length > 0 && m.name.length <= 200 && finite(m.ml, 1, 5000) && finite(m.abv, 0, 96));
 }
+function validVisit(v: unknown): boolean {
+  if (!object(v) || typeof v.concern !== 'string' || !v.concern.trim()) return false;
+  return Object.entries(visitLimits).every(([key, max]) => typeof v[key] === 'string' && v[key].length <= max)
+    && typeof v.progression === 'string' && (v.progression === '' || Object.hasOwn(visitProgressions, v.progression));
+}
 export function decodeDiary(raw: string): Diary | null {
   try {
     const d: unknown = JSON.parse(raw);
@@ -34,7 +40,8 @@ export function decodeDiary(raw: string): Diary | null {
     if (!Array.isArray(d.weights) || d.weights.length > 4000 || !d.weights.every(w => object(w) && date(w.date) && finite(w.kg, 30, 300))) return null;
     if (d.confirmed !== null && (!object(d.confirmed) || d.confirmed.revision !== d.revision || !stamp(d.confirmed.at))) return null;
     if (d.goal !== null && (!object(d.goal) || !['sleep', 'cigarettes'].includes(d.goal.metric as string) || !finite(d.goal.target, 0, d.goal.metric === 'sleep' ? 24 : 200) || !date(d.goal.from))) return null;
-    return d as unknown as Diary;
+    if (d.visit != null && !validVisit(d.visit)) return null;
+    return { ...d, visit: d.visit ?? null } as unknown as Diary;
   } catch { return null; }
 }
 export function readDiary() {

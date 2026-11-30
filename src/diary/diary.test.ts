@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, ageAt, createDiary, emptyDay, finalizeProfile, localDate, sleepHours, updateDay, validateProfile } from './model';
+import { addDays, ageAt, changeDiary, createDiary, emptyDay, finalizeProfile, localDate, sleepHours, updateDay, validateProfile } from './model';
 import { ethanolGrams, metrics, statistics } from './metrics';
 import { dishes, portion } from './catalog';
 import { decodeDiary } from './storage';
 import { diaryReportText, reportSections } from './report';
 import { createDiaryDemo } from './demo';
+import { emptyVisit } from './visit';
 const end = '2026-11-13';
 describe('observations without invented data', () => {
   it('a sleep-only day does not count as no smoking, no alcohol, or no food', () => {
@@ -102,5 +103,28 @@ describe('storage and report integrity', () => {
     expect(sections[0].rows.find(r => r[0] === 'Аллергии')?.[1]).toBe('Не указано');
     d.profile.allergies.answer = 'unknown'; expect(diaryReportText(d, 'ru', false, end)).toContain('Аллергии: Не знаю');
     expect(diaryReportText(d, 'ru', true, end)).toContain('ВЫМЫШЛЕННЫЙ ПРИМЕР');
+  });
+});
+
+describe('visit preparation', () => {
+  it('loads a v2 diary saved before visit preparation was added', () => {
+    const diary = updateDay(createDiary(), end, { bed: '23:00', wake: '07:00' });
+    const legacy = JSON.stringify(diary, (key, value) => key === 'visit' ? undefined : value);
+    expect(decodeDiary(legacy)).toEqual(diary);
+  });
+
+  it('exports the patient’s words without requiring a profile or diary', () => {
+    const diary = changeDiary(createDiary(), { visit: { ...emptyVisit, concern: 'Профилактический приём' } });
+    const report = diaryReportText(diary, 'ru', false, end);
+    expect(report).toContain('Причина обращения\nСо слов пациента: Профилактический приём');
+    expect(report).not.toMatch(/Когда началось|Профиль и здоровье|Питание|Предварительные наблюдения/);
+  });
+
+  it('keeps populated profile and diary sections after the visit and localizes choices', () => {
+    const diary = updateDay(createDiary(), end, { bed: '23:00', wake: '07:00' });
+    diary.profile.allergies.answer = 'no';
+    const next = changeDiary(diary, { visit: { ...emptyVisit, concern: 'Шаршау', progression: 'better' } });
+    expect(reportSections(next, 'kk', end).map(section => section.title)).toEqual(['Жүгіну себебі', 'Профиль мен денсаулық', 'Ұйқы']);
+    expect(diaryReportText(next, 'kk', false, end)).toContain('Жағдай қалай өзгеріп жатыр: Жақсарып келеді');
   });
 });

@@ -8,6 +8,7 @@ import { Today } from './diary/Today';
 import { Profile } from './diary/Profile';
 import { Stats } from './diary/Stats';
 import { Anamnesis } from './diary/Anamnesis';
+import { VisitForm } from './diary/VisitForm';
 import { createDiaryDemo } from './diary/demo';
 import { readDiary, removeDiary, storeDiary } from './diary/storage';
 import { changeDiary, createDiary, finalizeProfile, localDate, parseDate, text, updateDay, type Diary, type Language, type Profile as ProfileData } from './diary/model';
@@ -50,12 +51,13 @@ export default function App() {
     { id: 'anamnesis', title: t('Анамнез', 'Анамнез'), icon: ClipboardList, href: '#/anamnesis' },
     { id: 'profile', title: t('Профиль', 'Профиль'), icon: UserRound, href: `#/profile?step=${current.profileCompletedAt ? 0 : current.profileStep}` },
   ];
-  const active = ['data', 'archive', 'legacy'].includes(route.view) ? 'profile' : route.view;
+  const active = route.view === 'visit' ? 'anamnesis' : ['data', 'archive', 'legacy'].includes(route.view) ? 'profile' : route.view;
   const navigation = <nav aria-label={t('Основная навигация', 'Негізгі навигация')}>{nav.map(n => <a href={n.href} key={n.id} aria-current={active === n.id ? 'page' : undefined} className={active === n.id ? 'active' : ''}><n.icon size={20} strokeWidth={1.7} aria-hidden="true" /><span>{n.title}</span></a>)}</nav>;
   let content;
   if (route.view === 'today') content = <Today key={route.date} diary={current} lang={lang} date={route.date} onUpdate={patch => { if (demo) setDemo(d => d ? updateDay(d, route.date, patch) : d); else setDiary(d => updateDay(d, route.date, patch)); }} onDiary={commit} onStart={openStart} notify={notify} />;
   else if (route.view === 'stats') content = <Stats diary={current} lang={lang} range={route.range} />;
   else if (route.view === 'anamnesis') content = <Anamnesis diary={current} lang={lang} demo={!!demo} onConfirm={confirmReport} notify={notify} />;
+  else if (route.view === 'visit') content = <VisitForm key={current.patientId} visit={current.visit} lang={lang} onSave={visit => { commit({ visit }); location.hash = '/anamnesis'; }} />;
   else if (route.view === 'profile') content = <Profile diary={current} lang={lang} step={route.step} onPatch={patchProfile} onAdvance={step => { const advance = (d: Diary) => ({ ...d, profileStep: Math.max(d.profileStep, step) }); if (demo) setDemo(advance(demo)); else setDiary(advance); location.hash = `/profile?step=${step}`; }} onFinish={finishProfile} />;
   else if (route.view === 'legacy' && legacy?.records.find(r => r.id === route.id)) content = <><div className="demo-banner no-print"><Archive size={17} aria-hidden="true" /><span>{t('Архив прежних анкет. Ответы сохранены отдельно от дневника.', 'Бұрынғы сауалнамалар мұрағаты. Жауаптар күнделіктен бөлек сақталған.')}</span><a href="#/archive">{t('К архиву', 'Мұрағатқа')}</a></div><Report record={legacy.records.find(r => r.id === route.id)!} lang={lang} demo={false} notify={notify} onStart={openStart} readOnly /></>;
   else if (route.view === 'archive') content = <><div className="page-heading"><div><h1>{t('Архив прежних анкет', 'Бұрынғы сауалнамалар мұрағаты')}</h1><p>{t('Анкеты подготовки к приёму из предыдущей версии. Они не влияют на статистику дневника.', 'Алдыңғы нұсқадағы қабылдауға дайындық сауалнамалары. Олар күнделік статистикасына әсер етпейді.')}</p></div></div><section className="panel">{legacy?.records.length ? legacy.records.map(r => <RecordCard record={r} key={r.id} lang={lang} archive />) : <p>{t('Архив пуст.', 'Мұрағат бос.')}</p>}</section></>;

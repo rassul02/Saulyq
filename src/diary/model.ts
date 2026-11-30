@@ -1,4 +1,5 @@
 import type { DetailAnswer, Language } from '../domain/intake';
+import type { VisitAnswers } from './visit';
 export type { Language, DetailAnswer } from '../domain/intake';
 export { text } from '../domain/intake';
 export type Profile = {
@@ -20,6 +21,7 @@ export type Day = {
 };
 export type Diary = {
   version: 2; patientId: string; lang: Language; profile: Profile; profileStep: number; profileCompletedAt: string | null;
+  visit: VisitAnswers | null;
   days: Record<string, Day>; weights: { date: string; kg: number }[];
   goal: { metric: 'cigarettes' | 'sleep'; target: number; from: string } | null;
   revision: number; confirmed: { revision: number; at: string } | null; updatedAt: string;
@@ -43,7 +45,7 @@ export function emptyProfile(): Profile {
     audit: [null, null, null], bed: '', wake: '', snore: '', sleepy: '', insomnia: '', shift: '' };
 }
 export function createDiary(patientId: string = crypto.randomUUID()): Diary {
-  return { version: 2, patientId, lang: 'ru', profile: emptyProfile(), profileStep: 0, profileCompletedAt: null, days: {}, weights: [], goal: null, revision: 0, confirmed: null, updatedAt: new Date().toISOString() };
+  return { version: 2, patientId, lang: 'ru', profile: emptyProfile(), profileStep: 0, profileCompletedAt: null, visit: null, days: {}, weights: [], goal: null, revision: 0, confirmed: null, updatedAt: new Date().toISOString() };
 }
 export function changeDiary(diary: Diary, patch: Partial<Diary>): Diary {
   return { ...diary, ...patch, revision: diary.revision + 1, confirmed: null, updatedAt: new Date().toISOString() };

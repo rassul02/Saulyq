@@ -2,6 +2,10 @@ import { addDays, createDiary, dateRange, emptyDay, localDate } from './model';
 import { dishes, portion } from './catalog';
 export function createDiaryDemo() {
   const d = createDiary();
+  d.visit = {
+    concern: 'Быстро устаю в течение дня.', onset: 'Около трёх недель назад',
+    progression: 'same', context: 'После короткого сна усталость сильнее. После отдыха становится легче.',
+  };
   d.profile = { ...d.profile, birthDate: '1984-05-20', sex: 'male', height: '178', weight: '87', waist: '96', activity: '1.375', diet: 'mixed', meals: '3', fastfood: '2', vegetables: '2', sugary: '1',
     conditions: { answer: 'yes', details: 'Гипертония, со слов пациента.' }, medications: { answer: 'unknown', details: '' }, allergies: { answer: 'unknown', details: '' }, family: { answer: 'yes', details: 'У отца гипертония.' },
     smoking: 'current', kinds: ['cigarettes'], cigarettes: '12', startAge: '22', audit: [2, 0, 1], bed: '23:30', wake: '07:00', snore: 'unknown', sleepy: 'no' };
