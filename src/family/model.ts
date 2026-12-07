@@ -17,6 +17,19 @@ export const CONDITIONS: Record<string, Record<Language, string>> = {
   '@epilepsy': { ru: 'Эпилепсия', kk: 'Эпилепсия' },
 };
 export const conditionLabel = (c: string, lang: Language) => CONDITIONS[c]?.[lang] ?? c;
+export const YEAR_MIN = 1900;
+export const validYear = (y: number) => Number.isInteger(y) && y >= YEAR_MIN && y <= new Date().getFullYear();
+/** "Эпилепсия (с 2015)" — the condition with its year of diagnosis, when known. */
+export function conditionText(m: Pick<Member, 'diagnosed'>, c: string, lang: Language) {
+  const year = m.diagnosed?.[c];
+  return conditionLabel(c, lang) + (year ? (lang === 'ru' ? ` (с ${year})` : ` (${year} жылдан)`) : '');
+}
+/** Sets or clears (`null`) the year of diagnosis; returns the new `diagnosed` value for a member patch. */
+export function withYear(m: Pick<Member, 'diagnosed'>, c: string, year: number | null): Record<string, number> | undefined {
+  const next = { ...m.diagnosed };
+  if (year === null) delete next[c]; else next[c] = year;
+  return Object.keys(next).length ? next : undefined;
+}
 /** Typed text that matches a catalog label in either language becomes the catalog id. */
 export function conditionKey(typed: string) {
   const value = typed.trim().replace(/^@+/, ''), lower = value.toLocaleLowerCase();
@@ -32,8 +45,8 @@ export const mainLabel = (side: Side, lang: Language) => side === 'a' ? NAMES[la
 function seed(side: Side, lang: Language, sex: Sex, demo: boolean): Member[] {
   const n = NAMES[lang];
   return [
-    { id: side + '1', name: n.father, sex: 'm', age: demo ? '53' : '', parents: [], conditions: demo && side === 'a' ? ['@hypertension'] : [], ...(demo ? { spouses: [{ id: side + '2', status: side === 'a' ? 'married' as const : 'divorced' as const }] } : {}) },
-    { id: side + '2', name: n.mother, sex: 'f', age: demo ? '51' : '', parents: [], conditions: demo && side === 'b' ? ['@diabetes2'] : [] },
+    { id: side + '1', name: n.father, sex: 'm', age: demo ? '53' : '', parents: [], conditions: demo && side === 'a' ? ['@hypertension'] : [], ...(demo && side === 'a' ? { diagnosed: { '@hypertension': 2015 } } : {}), ...(demo ? { spouses: [{ id: side + '2', status: side === 'a' ? 'married' as const : 'divorced' as const }] } : {}) },
+    { id: side + '2', name: n.mother, sex: 'f', age: demo ? '51' : '', parents: [], conditions: demo && side === 'b' ? ['@diabetes2'] : [], ...(demo && side === 'b' ? { diagnosed: { '@diabetes2': 2019 } } : {}) },
     { id: side + '3', name: mainLabel(side, lang), sex, age: demo ? '29' : '', parents: [side + '1', side + '2'], conditions: [], me: true },
   ];
 }
@@ -52,6 +65,7 @@ function validTree(tree: unknown): tree is Member[] {
     if (!short(m.name, 200) || !['m', 'f', 'u'].includes(m.sex as string) || !short(m.age, 3) || (m.age !== '' && !/^\d{1,3}$/.test(m.age as string))) return false;
     if (!Array.isArray(m.parents) || m.parents.length > 2 || !m.parents.every(p => short(p, 64))) return false;
     if (!Array.isArray(m.conditions) || m.conditions.length > 50 || !m.conditions.every(c => short(c, 200) && c)) return false;
+    if (m.diagnosed !== undefined && (!object(m.diagnosed) || !Object.entries(m.diagnosed).every(([c, y]) => (m.conditions as string[]).includes(c) && typeof y === 'number' && validYear(y)))) return false;
     if ([m.me, m.unknown, m.deceased].some(v => v !== undefined && typeof v !== 'boolean')) return false;
     if (m.spouses !== undefined && (!Array.isArray(m.spouses) || m.spouses.length > 20 || !m.spouses.every(u => object(u) && short(u.id, 64) && (UNION_STATUSES as readonly unknown[]).includes(u.status)))) return false;
   }

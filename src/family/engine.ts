@@ -7,6 +7,8 @@ export type Member = {
   id: string; name: string; sex: Sex; age: string; parents: string[];
   /** Catalog ids (`@diabetes2`) or the user's own wording. */
   conditions: string[];
+  /** Year a condition was diagnosed, by condition key. Optional; kept apart from `conditions` so older saves stay valid. */
+  diagnosed?: Record<string, number>;
   /** The main person of the tree ("Я" / "Партнёр"). */
   me?: boolean;
   /** Placeholder created automatically for a missing shared parent. */
