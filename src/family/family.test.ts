@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addRelative, families, FamilyError, layout, plural, punnett, removeMember, risk, validParents, type Member } from './engine';
+import { addRelative, families, FamilyError, layout, plural, punnett, removeMember, risk, setUnion, unions, unionStatus, validParents, type Member } from './engine';
 import { conditionKey, conditionLabel, createFamily, decodeFamily } from './model';
 
 let seq = 0;
@@ -73,6 +73,62 @@ describe('relationships', () => {
   });
 });
 
+describe('spouses and partners', () => {
+  it('adds a spouse of the opposite sex on the same row, without parents', () => {
+    const r = addRelative([person('me', { sex: 'm', me: true })], 'me', 'spouse', uid);
+    const s = find(r.members, r.selected);
+    expect([s.sex, s.name, s.parents]).toEqual(['f', 'Супруга', []]);
+    expect(unions(r.members)).toEqual([{ a: 'me', b: s.id, status: 'married' }]);
+    expect(layout(r.members).pos[s.id].y).toBe(layout(r.members).pos.me.y);
+  });
+  it('names exes and the late spouse by status, in both languages', () => {
+    const ex = addRelative([person('me', { sex: 'f' })], 'me', 'spouse', uid, 'ru', { status: 'divorced' });
+    expect(find(ex.members, ex.selected).name).toBe('Бывший супруг');
+    const late = addRelative([person('me', { sex: 'f' })], 'me', 'spouse', uid, 'kk', { status: 'widowed' });
+    expect([find(late.members, late.selected).name, find(late.members, late.selected).deceased]).toEqual(['Марқұм күйеуі', true]);
+  });
+  it('places a married-in spouse on the partner’s generation, exes left and current spouse right', () => {
+    let ms = [person('f'), person('m'), person('me', { parents: ['f', 'm'], me: true })];
+    let r = addRelative(ms, 'me', 'spouse', uid, 'ru', { status: 'divorced' }); const ex = r.selected;
+    r = addRelative(r.members, 'me', 'spouse', uid, 'ru', { status: 'married' }); const wife = r.selected;
+    ms = r.members;
+    const { pos } = layout(ms);
+    expect([pos[ex].y, pos[wife].y]).toEqual([pos.me.y, pos.me.y]);
+    expect(pos[ex].x).toBe(pos.me.x - 150);
+    expect(pos[wife].x).toBe(pos.me.x + 150);
+  });
+  it('a spouse without children still sits next to the partner', () => {
+    const ms = [person('a'), person('b'), person('x', { spouses: [{ id: 'b', status: 'partner' }] })];
+    const { pos } = layout(ms);
+    expect(Math.abs(pos.x.x - pos.b.x)).toBe(150);
+  });
+  it('a child can get the spouse or the ex as the second parent', () => {
+    let r = addRelative([person('me', { me: true })], 'me', 'spouse', uid, 'ru', { status: 'divorced' });
+    const ex = r.selected;
+    r = addRelative(r.members, 'me', 'son', uid, 'ru', { otherParent: ex });
+    expect(find(r.members, r.selected).parents).toEqual(['me', ex]);
+    expect(() => addRelative(r.members, 'me', 'son', uid, 'ru', { otherParent: 'me' })).toThrow(FamilyError);
+    expect(() => addRelative(r.members, 'me', 'son', uid, 'ru', { otherParent: 'missing' })).toThrow(FamilyError);
+  });
+  it('union status can change, be removed, and never links ancestors with descendants', () => {
+    const ms = [person('f'), person('m'), person('c', { parents: ['f', 'm'] })];
+    let next = setUnion(ms, 'f', 'm', 'married');
+    expect(unionStatus(next, 'm', 'f')).toBe('married');
+    next = setUnion(next, 'm', 'f', 'divorced');
+    expect(unions(next)).toEqual([{ a: 'm', b: 'f', status: 'divorced' }]);
+    next = setUnion(next, 'f', 'm', null);
+    expect(unions(next)).toEqual([]);
+    expect(next.every(m => m.spouses === undefined)).toBe(true);
+    expect(() => setUnion(ms, 'f', 'c', 'married')).toThrow(FamilyError);
+    expect(ms[0].spouses).toBeUndefined();
+  });
+  it('removing a spouse removes the union', () => {
+    const r = addRelative([person('me', { me: true })], 'me', 'spouse', uid);
+    const left = removeMember(r.members, r.selected);
+    expect(left).toEqual([person('me', { me: true })]);
+  });
+});
+
 describe('layout', () => {
   it('partners share a row next to each other, above their children', () => {
     const m = [person('g1'), person('x'), person('g2'), person('me', { parents: ['g1', 'g2'] }), person('p'), person('c', { parents: ['me', 'p'] })];
@@ -115,6 +171,9 @@ describe('family data', () => {
     expect(broken(d => { d.trees.b[0].sex = 'x' as never; })).toBeNull();
     expect(broken(d => { d.ga = 'AB' as never; })).toBeNull();
     expect(broken(d => { d.trees.a[0].age = '1000'; })).toBeNull();
+    expect(broken(d => { d.trees.a[0].spouses = [{ id: 'nobody', status: 'married' }]; })).toBeNull();
+    expect(broken(d => { d.trees.a[0].spouses = [{ id: 'a2', status: 'engaged' as never }]; })).toBeNull();
+    expect(broken(d => { d.trees.a[0].deceased = 'yes' as never; })).toBeNull();
     expect(decodeFamily('{not json')).toBeNull();
   });
 });

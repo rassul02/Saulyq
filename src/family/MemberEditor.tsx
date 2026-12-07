@@ -2,19 +2,23 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { Button, Modal } from '../components/UI';
 import { text, type Language } from '../domain/intake';
-import { RELATIVE_LABELS, type Member, type RelativeKind, type Sex } from './engine';
+import { isAncestor, isFormer, RELATIVE_LABELS, unions, unionStatus, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type Sex, type UnionStatus } from './engine';
 import { CONDITIONS, conditionKey, conditionLabel } from './model';
-import { COLORS, Shape, fillOf } from './PedigreeChart';
+import { COLORS, coParents, OtherParent, Shape, fillOf, statusLabel } from './PedigreeChart';
 
-export function MemberEditor({ person, members, justAdded, lang, error, onChange, onParents, onAdd, onRemove }: {
+export function MemberEditor({ person, members, justAdded, lang, error, onChange, onParents, onAdd, onUnion, onSelect, onRemove }: {
   person: Member | undefined; members: Member[]; justAdded: string | null; lang: Language; error: string;
   onChange: (patch: Partial<Member>, key: string) => void; onParents: (parents: string[]) => void;
-  onAdd: (kind: RelativeKind) => void; onRemove: () => void;
+  onAdd: (kind: RelativeKind, options?: AddOptions) => void; onUnion: (other: string, status: UnionStatus | null) => void;
+  onSelect: (id: string) => void; onRemove: () => void;
 }) {
   const t = (ru: string, kk: string) => text(lang, ru, kk), id = useId();
   const [tab, setTab] = useState<'main' | 'health'>('main'), [filter, setFilter] = useState(''), [confirm, setConfirm] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
+  const defaultOther = person ? coParents(members, person.id).find(m => !isFormer(unionStatus(members, person.id, m.id)))?.id ?? '' : '';
+  const [other, setOther] = useState(defaultOther);
   useEffect(() => { setConfirm(false); setFilter(''); }, [person?.id]);
+  useEffect(() => setOther(defaultOther), [person?.id, defaultOther]);
   useEffect(() => {
     if (person && person.id === justAdded) { setTab('main'); requestAnimationFrame(() => { nameRef.current?.focus(); nameRef.current?.select(); }); }
   }, [justAdded, person?.id]);
@@ -30,6 +34,8 @@ export function MemberEditor({ person, members, justAdded, lang, error, onChange
   const known = person.parents.map(p => members.find(m => m.id === p)).filter((p): p is Member => !!p && !p.unknown);
   const isDisabled = (k: RelativeKind) => (k === 'father' && known.some(p => p.sex === 'm')) || (k === 'mother' && known.some(p => p.sex === 'f'));
   const relatives: [string, RelativeKind[]][] = [[t('Родители', 'Ата-ана'), ['father', 'mother']], [t('Братья и сёстры', 'Бауырлар'), ['brother', 'sister']], [t('Дети', 'Балалар'), ['son', 'daughter']]];
+  const myUnions = unions(members).filter(u => u.a === person.id || u.b === person.id).map(u => ({ other: members.find(m => m.id === (u.a === person.id ? u.b : u.a))!, status: u.status }));
+  const linkable = members.filter(m => m.id !== person.id && !m.unknown && !myUnions.some(u => u.other.id === m.id) && !isAncestor(members, m.id, person.id) && !isAncestor(members, person.id, m.id));
   const sexes: [Sex, string][] = [['m', t('Мужской', 'Ер')], ['f', t('Женский', 'Әйел')], ['u', t('Не знаю', 'Білмеймін')]];
 
   return <section className="panel fam-editor" aria-labelledby={id + '-title'}>
@@ -55,10 +61,27 @@ export function MemberEditor({ person, members, justAdded, lang, error, onChange
       <div className="diary-field"><label htmlFor={id + '-age'}>{t('Возраст', 'Жасы')}</label>
         <input id={id + '-age'} className="short-input" type="number" min="0" max="130" inputMode="numeric" value={person.age} placeholder={t('Необязательно', 'Міндетті емес')} onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 3); if (v === '' || Number(v) <= 130) onChange({ age: v }, 'age:' + person.id); }} />
       </div>
+      <label className="checkbox-line fam-deceased"><input type="checkbox" checked={!!person.deceased} onChange={e => onChange({ deceased: e.target.checked || undefined }, '')} /><span>{t('Умер(ла)', 'Қайтыс болған')}<small>{t('Возраст тогда — на момент смерти. На схеме символ будет перечёркнут.', 'Бұл жағдайда жасы — қайтыс болған кездегі жасы. Сызбада белгі сызылады.')}</small></span></label>
+      <section className="fam-unions" aria-labelledby={id + '-unions'}>
+        <h3 id={id + '-unions'}>{t('Супруги и партнёры', 'Жұбайлары мен серіктері')}</h3>
+        {myUnions.length ? myUnions.map(u => <div className="fam-union-row" key={u.other.id}>
+          <button className="text-link" onClick={() => onSelect(u.other.id)}>{u.other.name}</button>
+          <select aria-label={t('Статус союза с', 'Одақ мәртебесі:') + ' ' + u.other.name} value={u.status} onChange={e => onUnion(u.other.id, e.target.value as UnionStatus)}>{UNION_STATUSES.map(s => <option key={s} value={s}>{statusLabel(s, lang)}</option>)}</select>
+          <button className="icon-button" aria-label={t('Убрать связь с', 'Байланысты алып тастау:') + ' ' + u.other.name} title={t('Убрать связь (человек останется в древе)', 'Байланысты алып тастау (адам шежіреде қалады)')} onClick={() => onUnion(u.other.id, null)}><X size={16} aria-hidden="true" /></button>
+        </div>) : <p>{t('Пока нет. Бывших супругов тоже можно добавить — это помогает понять, от какого брака дети.', 'Әзірге жоқ. Бұрынғы жұбайларды да қосуға болады — балалардың қай некеден екенін түсінуге көмектеседі.')}</p>}
+        <div className="fam-union-actions">
+          <Button variant="secondary" onClick={() => onAdd('spouse', { status: 'married' })}><Plus size={14} aria-hidden="true" />{t('Супруг(а)', 'Жұбайы')}</Button>
+          <Button variant="secondary" onClick={() => onAdd('spouse', { status: 'divorced' })}><Plus size={14} aria-hidden="true" />{t('Бывший(ая) супруг(а)', 'Бұрынғы жұбайы')}</Button>
+          <Button variant="secondary" onClick={() => onAdd('spouse', { status: 'partner' })}><Plus size={14} aria-hidden="true" />{t('Партнёр без брака', 'Некесіз серігі')}</Button>
+        </div>
+        {linkable.length > 0 && <div className="diary-field"><label htmlFor={id + '-link'}>{t('Отметить союз с человеком из древа', 'Шежіредегі адаммен одақты белгілеу')}</label>
+          <select id={id + '-link'} value="" onChange={e => { if (e.target.value) onUnion(e.target.value, 'married'); }}><option value="">{t('Выберите человека', 'Адамды таңдаңыз')}</option>{linkable.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></div>}
+      </section>
       <div className="fam-relatives">
         <h3>{t('Добавить родственника', 'Туыс қосу')}</h3>
         <p>{t('Или нажмите «+» рядом с человеком на схеме.', 'Немесе сызбадағы адамның жанындағы «+» белгісін басыңыз.')}</p>
-        {relatives.map(([title, kinds]) => <div className="fam-relative-row" key={title}><span>{title}</span>{kinds.map(k => <button key={k} className="button button-secondary" disabled={isDisabled(k)} onClick={() => onAdd(k)}><Plus size={14} aria-hidden="true" />{RELATIVE_LABELS[lang][k]}</button>)}</div>)}
+        {relatives.map(([title, kinds]) => <div className="fam-relative-row" key={title}><span>{title}</span>{kinds.map(k => <button key={k} className="button button-secondary" disabled={isDisabled(k)} onClick={() => onAdd(k, (k === 'son' || k === 'daughter') && other ? { otherParent: other } : undefined)}><Plus size={14} aria-hidden="true" />{RELATIVE_LABELS[lang][k]}</button>)}</div>)}
+        <OtherParent members={members} id={person.id} value={other} onChange={setOther} lang={lang} />
       </div>
       <details className="fam-advanced">
         <summary>{t('Ручная настройка связей', 'Байланыстарды қолмен баптау')}</summary>

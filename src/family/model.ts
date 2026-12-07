@@ -1,5 +1,5 @@
 import type { Language } from '../domain/intake';
-import type { Genotype, Member, Sex } from './engine';
+import { UNION_STATUSES, type Genotype, type Member, type Sex } from './engine';
 
 export type Side = 'a' | 'b';
 export type FamilyData = { version: 1; trees: Record<Side, Member[]>; consent: boolean; ga: Genotype; gb: Genotype };
@@ -32,7 +32,7 @@ export const mainLabel = (side: Side, lang: Language) => side === 'a' ? NAMES[la
 function seed(side: Side, lang: Language, sex: Sex, demo: boolean): Member[] {
   const n = NAMES[lang];
   return [
-    { id: side + '1', name: n.father, sex: 'm', age: demo ? '53' : '', parents: [], conditions: demo && side === 'a' ? ['@hypertension'] : [] },
+    { id: side + '1', name: n.father, sex: 'm', age: demo ? '53' : '', parents: [], conditions: demo && side === 'a' ? ['@hypertension'] : [], ...(demo ? { spouses: [{ id: side + '2', status: side === 'a' ? 'married' as const : 'divorced' as const }] } : {}) },
     { id: side + '2', name: n.mother, sex: 'f', age: demo ? '51' : '', parents: [], conditions: demo && side === 'b' ? ['@diabetes2'] : [] },
     { id: side + '3', name: mainLabel(side, lang), sex, age: demo ? '29' : '', parents: [side + '1', side + '2'], conditions: [], me: true },
   ];
@@ -52,9 +52,11 @@ function validTree(tree: unknown): tree is Member[] {
     if (!short(m.name, 200) || !['m', 'f', 'u'].includes(m.sex as string) || !short(m.age, 3) || (m.age !== '' && !/^\d{1,3}$/.test(m.age as string))) return false;
     if (!Array.isArray(m.parents) || m.parents.length > 2 || !m.parents.every(p => short(p, 64))) return false;
     if (!Array.isArray(m.conditions) || m.conditions.length > 50 || !m.conditions.every(c => short(c, 200) && c)) return false;
-    if ((m.me !== undefined && typeof m.me !== 'boolean') || (m.unknown !== undefined && typeof m.unknown !== 'boolean')) return false;
+    if ([m.me, m.unknown, m.deceased].some(v => v !== undefined && typeof v !== 'boolean')) return false;
+    if (m.spouses !== undefined && (!Array.isArray(m.spouses) || m.spouses.length > 20 || !m.spouses.every(u => object(u) && short(u.id, 64) && (UNION_STATUSES as readonly unknown[]).includes(u.status)))) return false;
   }
-  return tree.filter(m => m.me).length === 1 && tree.every(m => m.parents.every((p: string) => ids.has(p) && p !== m.id));
+  return tree.filter(m => m.me).length === 1 && tree.every(m => m.parents.every((p: string) => ids.has(p) && p !== m.id)
+    && (m.spouses ?? []).every((u: { id: string }) => ids.has(u.id) && u.id !== m.id));
 }
 export function decodeFamily(raw: string): FamilyData | null {
   try {
