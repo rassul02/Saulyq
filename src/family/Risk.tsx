@@ -1,11 +1,11 @@
 import { Check, Info, LockKeyhole } from 'lucide-react';
 import { text, type Language } from '../domain/intake';
 import { punnett, risk, type Genotype, type Member } from './engine';
-import { conditionLabel, type FamilyData } from './model';
+import { conditionLabel, conditionNote, type FamilyData } from './model';
 
 export function familyHistory(members: Member[], lang: Language) {
   const byCondition = new Map<string, string[]>();
-  for (const m of members) for (const c of m.conditions) { const year = m.diagnosed?.[c]; byCondition.set(c, [...(byCondition.get(c) ?? []), m.name + (year ? (lang === 'ru' ? ` (с ${year})` : ` (${year} жылдан)`) : '')]); }
+  for (const m of members) for (const c of m.conditions) { const note = conditionNote(m, c, lang); byCondition.set(c, [...(byCondition.get(c) ?? []), m.name + (note ? ` (${note})` : '')]); }
   return [...byCondition.entries()].map(([c, who]) => [conditionLabel(c, lang), who] as const);
 }
 

@@ -9,6 +9,8 @@ export type Member = {
   conditions: string[];
   /** Year a condition was diagnosed, by condition key. Optional; kept apart from `conditions` so older saves stay valid. */
   diagnosed?: Record<string, number>;
+  /** Conditions marked as cured, by condition key: the year of recovery, or null when unknown. */
+  resolved?: Record<string, number | null>;
   /** The main person of the tree ("Я" / "Партнёр"). */
   me?: boolean;
   /** Placeholder created automatically for a missing shared parent. */

@@ -119,6 +119,7 @@ export function Family({ data, lang, view, onChange, notify }: { data: FamilyDat
           <span><svg width="22" height="22" aria-hidden="true"><Shape sex="f" x={11} y={11} r={7} width={1.6} fill={COLORS.record} stroke={COLORS.muted} /></svg>{t('Есть запись о болезни', 'Ауру жазбасы бар')}</span>
           <span><svg width="22" height="22" aria-hidden="true"><Shape sex="u" x={11} y={11} r={6} width={1.6} fill={COLORS.unknown} stroke={COLORS.unknownLine} dashed /></svg>{t('Неизвестный', 'Белгісіз')}</span>
           <span><svg width="22" height="22" aria-hidden="true"><Shape sex="m" x={11} y={11} r={6} width={1.6} fill={COLORS.paper} stroke={COLORS.muted} deceased /></svg>{t('Умер(ла)', 'Қайтыс болған')}</span>
+          <span><b className="fam-legend-check" aria-hidden="true">✓</b>{t('Болезнь вылечена', 'Ауру емделген')}</span>
           {(['married', 'partner', 'divorced', 'widowed'] as const).map(s => <span key={s}><svg width="34" height="22" aria-hidden="true"><UnionLine x1={3} x2={31} y={11} status={s} /></svg>{{ married: t('Брак', 'Неке'), partner: t('Без брака', 'Некесіз'), divorced: t('Развод', 'Ажырасу'), widowed: t('Вдовство', 'Жесір қалу') }[s]}</span>)}
         </div>
         <p className="fam-muted">{t('Цвет означает запись со слов пользователя, а не подтверждённый диагноз.', 'Түс расталған диагнозды емес, пайдаланушының айтуы бойынша жазбаны білдіреді.')}</p>
