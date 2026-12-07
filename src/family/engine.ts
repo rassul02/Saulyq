@@ -11,11 +11,20 @@ export type Member = {
   me?: boolean;
   /** Placeholder created automatically for a missing shared parent. */
   unknown?: boolean;
+  deceased?: boolean;
+  /** Marriages and partnerships. Each union is stored once, on one of the two people; read them with `unions()`. */
+  spouses?: Union[];
 };
+export type UnionStatus = 'married' | 'partner' | 'divorced' | 'widowed';
+export type Union = { id: string; status: UnionStatus };
+export const UNION_STATUSES: readonly UnionStatus[] = ['married', 'partner', 'divorced', 'widowed'];
+/** Former unions are placed to the left of the person, current ones to the right. */
+export const isFormer = (s: UnionStatus | undefined) => s === 'divorced' || s === 'widowed';
 export type Genotype = '?' | 'AA' | 'Aa' | 'aa';
-export type RelativeKind = 'father' | 'mother' | 'brother' | 'sister' | 'son' | 'daughter';
+export type RelativeKind = 'father' | 'mother' | 'brother' | 'sister' | 'son' | 'daughter' | 'spouse';
+export type AddOptions = { status?: UnionStatus; otherParent?: string };
 export type Point = { x: number; y: number };
-export type FamilyErrorCode = 'no-member' | 'parent-exists' | 'two-parents' | 'remove-main';
+export type FamilyErrorCode = 'no-member' | 'parent-exists' | 'two-parents' | 'remove-main' | 'bad-parent' | 'bad-union';
 
 export class FamilyError extends Error {
   constructor(public code: FamilyErrorCode, public kind?: RelativeKind) { super(code); }
@@ -60,7 +69,24 @@ export function plural(n: number, [one, few, many]: readonly [string, string, st
   return many;
 }
 
-/** Map of id -> Set of co-parents (people who share at least one child). */
+const pairKey = (a: string, b: string) => [a, b].sort().join('|');
+
+/** All unions of the tree, each pair once. */
+export function unions(members: Member[]) {
+  const ids = new Set(members.map(m => m.id)), seen = new Set<string>(), out: { a: string; b: string; status: UnionStatus }[] = [];
+  for (const m of members) for (const u of m.spouses ?? []) {
+    const key = pairKey(m.id, u.id);
+    if (u.id === m.id || !ids.has(u.id) || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ a: m.id, b: u.id, status: u.status });
+  }
+  return out;
+}
+export function unionStatus(members: Member[], a: string, b: string) {
+  return unions(members).find(u => pairKey(u.a, u.b) === pairKey(a, b))?.status;
+}
+
+/** Map of id -> Set of partners: spouses, and people who share at least one child. */
 export function partnersOf(members: Member[]) {
   const ids = new Set(members.map(m => m.id));
   const out = new Map(members.map(m => [m.id, new Set<string>()]));
@@ -68,8 +94,23 @@ export function partnersOf(members: Member[]) {
     const ps = m.parents.filter(p => ids.has(p));
     if (ps.length === 2) { out.get(ps[0])!.add(ps[1]); out.get(ps[1])!.add(ps[0]); }
   }
+  for (const u of unions(members)) { out.get(u.a)!.add(u.b); out.get(u.b)!.add(u.a); }
   return out;
 }
+
+/** True if `ancestor` is a parent, grandparent, … of `id`. */
+export function isAncestor(members: Member[], ancestor: string, id: string): boolean {
+  const by = new Map(members.map(m => [m.id, m])), seen = new Set<string>(), stack = [...(by.get(id)?.parents ?? [])];
+  while (stack.length) {
+    const p = stack.pop()!;
+    if (p === ancestor) return true;
+    if (seen.has(p)) continue;
+    seen.add(p);
+    stack.push(...(by.get(p)?.parents ?? []));
+  }
+  return false;
+}
+const related = (members: Member[], a: string, b: string) => isAncestor(members, a, b) || isAncestor(members, b, a);
 
 /** Parent–children groups for drawing. */
 export function families(members: Member[]) {
@@ -106,9 +147,13 @@ export function layout(members: Member[]) {
     return d;
   };
   members.forEach(m => base(m.id));
-  // …then pull co-parents onto the same row.
-  for (let i = 0, changed = true; changed && i < members.length + 2; i++) {
+  // …then pull co-parents onto the same row, and married-in spouses next to their partner.
+  const allUnions = unions(members);
+  for (let i = 0, changed = true; changed && i < members.length * 2 + 2; i++) {
     changed = false;
+    for (const u of allUnions) for (const [p, q] of [[u.a, u.b], [u.b, u.a]]) {
+      if (!parentsOf(p).length && depth.get(p)! < depth.get(q)!) { depth.set(p, depth.get(q)!); changed = true; }
+    }
     for (const m of members) {
       const ps = parentsOf(m.id);
       if (!ps.length) continue;
@@ -118,7 +163,7 @@ export function layout(members: Member[]) {
     }
   }
 
-  const partners = partnersOf(members);
+  const partners = partnersOf(members), statusOf = new Map(allUnions.map(u => [pairKey(u.a, u.b), u.status]));
   const levels = new Map<number, string[]>();
   for (const m of members) {
     const d = depth.get(m.id)!;
@@ -134,10 +179,11 @@ export function layout(members: Member[]) {
     // People without parents who married into a family follow their partner.
     const anchorOf = (id: string) => parentsOf(id).length ? null : [...partners.get(id)!].find(p => inRow.has(p) && parentsOf(p).length) ?? null;
     const withPartners = (id: string) => {
-      const seq = [id];
       used.add(id);
-      for (const p of partners.get(id)!) if (inRow.has(p) && !used.has(p) && !parentsOf(p).length) { seq.push(p); used.add(p); }
-      return seq;
+      const free = [...partners.get(id)!].filter(p => inRow.has(p) && !used.has(p) && !parentsOf(p).length);
+      free.forEach(p => used.add(p));
+      const former = free.filter(p => isFormer(statusOf.get(pairKey(id, p))));
+      return [...former.reverse(), id, ...free.filter(p => !former.includes(p))];
     };
     const blocks = new Map<string, { center: number; ids: string[] }>();
     for (const id of row) {
@@ -177,11 +223,17 @@ export function layout(members: Member[]) {
 }
 
 export const RELATIVE_LABELS: Record<Language, Record<RelativeKind, string>> = {
-  ru: { father: 'Отец', mother: 'Мать', brother: 'Брат', sister: 'Сестра', son: 'Сын', daughter: 'Дочь' },
-  kk: { father: 'Әке', mother: 'Ана', brother: 'Аға-іні', sister: 'Апа-сіңлі', son: 'Ұл', daughter: 'Қыз' },
+  ru: { father: 'Отец', mother: 'Мать', brother: 'Брат', sister: 'Сестра', son: 'Сын', daughter: 'Дочь', spouse: 'Супруг(а)' },
+  kk: { father: 'Әке', mother: 'Ана', brother: 'Аға-іні', sister: 'Апа-сіңлі', son: 'Ұл', daughter: 'Қыз', spouse: 'Жұбайы' },
 };
 export const UNKNOWN_NAME: Record<Language, string> = { ru: 'Неизвестный родитель', kk: 'Белгісіз ата-ана' };
-const SEX: Record<RelativeKind, Sex> = { father: 'm', mother: 'f', brother: 'm', sister: 'f', son: 'm', daughter: 'f' };
+const SEX: Record<Exclude<RelativeKind, 'spouse'>, Sex> = { father: 'm', mother: 'f', brother: 'm', sister: 'f', son: 'm', daughter: 'f' };
+/** Default card name for a new spouse: [male, female, unknown sex]. */
+const SPOUSE_NAMES: Record<Language, Record<UnionStatus, [string, string, string]>> = {
+  ru: { married: ['Супруг', 'Супруга', 'Супруг(а)'], partner: ['Партнёр', 'Партнёрша', 'Партнёр'], divorced: ['Бывший супруг', 'Бывшая супруга', 'Бывший(ая) супруг(а)'], widowed: ['Покойный супруг', 'Покойная супруга', 'Покойный(ая) супруг(а)'] },
+  kk: { married: ['Күйеуі', 'Әйелі', 'Жұбайы'], partner: ['Серігі', 'Серігі', 'Серігі'], divorced: ['Бұрынғы күйеуі', 'Бұрынғы әйелі', 'Бұрынғы жұбайы'], widowed: ['Марқұм күйеуі', 'Марқұм әйелі', 'Марқұм жұбайы'] },
+};
+export const spouseName = (lang: Language, sex: Sex, status: UnionStatus) => SPOUSE_NAMES[lang][status][sex === 'm' ? 0 : sex === 'f' ? 1 : 2];
 
 /**
  * Adds a biological relative of the selected member. Missing shared parents
@@ -189,10 +241,10 @@ const SEX: Record<RelativeKind, Sex> = { father: 'm', mother: 'f', brother: 'm',
  * father/mother fills an existing placeholder instead of creating a third
  * parent, so siblings that share it stay connected.
  */
-export function addRelative(members: Member[], id: string, kind: RelativeKind, newId: () => string, lang: Language = 'ru') {
+export function addRelative(members: Member[], id: string, kind: RelativeKind, newId: () => string, lang: Language = 'ru', options: AddOptions = {}) {
   if (!members.some(m => m.id === id)) throw new FamilyError('no-member');
   const labels = RELATIVE_LABELS[lang];
-  const next = members.map(m => ({ ...m, parents: [...m.parents], conditions: [...m.conditions] }));
+  const next = members.map(m => ({ ...m, parents: [...m.parents], conditions: [...m.conditions], ...(m.spouses ? { spouses: m.spouses.map(u => ({ ...u })) } : {}) }));
   const find = (pid: string) => next.find(m => m.id === pid);
   const person = find(id)!;
   const create = (name: string, sex: Sex, parents: string[] = [], extra: Partial<Member> = {}) => {
@@ -227,14 +279,38 @@ export function addRelative(members: Member[], id: string, kind: RelativeKind, n
     return { members: next, selected: sibling.id };
   }
 
-  const child = create(labels[kind], SEX[kind], [id]);
+  if (kind === 'spouse') {
+    const status = options.status ?? 'married';
+    const sex: Sex = person.sex === 'm' ? 'f' : person.sex === 'f' ? 'm' : 'u';
+    const spouse = create(spouseName(lang, sex, status), sex, [], status === 'widowed' ? { deceased: true } : {});
+    person.spouses = [...(person.spouses ?? []), { id: spouse.id, status }];
+    return { members: next, selected: spouse.id };
+  }
+
+  // Son or daughter, optionally with a second parent (a spouse, ex-spouse or another co-parent).
+  const other = options.otherParent;
+  if (other !== undefined && (other === id || !find(other) || related(members, other, id))) throw new FamilyError('bad-parent');
+  const child = create(labels[kind], SEX[kind], other ? [id, other] : [id]);
   return { members: next, selected: child.id };
 }
 
-/** Removes a member and unlinks them from their children. */
+/** Sets, changes (`status`) or removes (`null`) the union between two people of the tree. */
+export function setUnion(members: Member[], a: string, b: string, status: UnionStatus | null) {
+  if (a === b || !members.some(m => m.id === a) || !members.some(m => m.id === b) || (status && related(members, a, b))) throw new FamilyError('bad-union');
+  const next = members.map(m => m.id === a || m.id === b ? { ...m, spouses: (m.spouses ?? []).filter(u => u.id !== (m.id === a ? b : a)) } : m);
+  if (status) next.find(m => m.id === a)!.spouses!.push({ id: b, status });
+  for (const m of next) if ((m.id === a || m.id === b) && !m.spouses!.length) delete m.spouses; // only a and b are fresh copies
+  return next;
+}
+
+/** Removes a member and unlinks them from their children and spouses. */
 export function removeMember(members: Member[], id: string) {
   const target = members.find(m => m.id === id);
   if (!target) return members;
   if (target.me) throw new FamilyError('remove-main');
-  return members.filter(m => m.id !== id).map(m => ({ ...m, parents: m.parents.filter(p => p !== id) }));
+  return members.filter(m => m.id !== id).map(m => {
+    const out: Member = { ...m, parents: m.parents.filter(p => p !== id) };
+    if (m.spouses) { const left = m.spouses.filter(u => u.id !== id); if (left.length) out.spouses = left; else delete out.spouses; }
+    return out;
+  });
 }

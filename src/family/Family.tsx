@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Undo2 } from 'lucide-react';
 import { Button } from '../components/UI';
 import { text, type Language } from '../domain/intake';
-import { addRelative, FamilyError, plural, RELATIVE_LABELS, removeMember, validParents, type Member, type RelativeKind } from './engine';
+import { addRelative, FamilyError, plural, RELATIVE_LABELS, removeMember, setUnion, validParents, type AddOptions, type Member, type RelativeKind, type UnionStatus } from './engine';
 import { mainLabel, type FamilyData, type Side } from './model';
-import { COLORS, PedigreeChart, Shape } from './PedigreeChart';
+import { COLORS, PedigreeChart, Shape, UnionLine } from './PedigreeChart';
 import { MemberEditor } from './MemberEditor';
 import { Risk } from './Risk';
 import './family.css';
@@ -47,11 +47,20 @@ export function Family({ data, lang, view, onChange, notify }: { data: FamilyDat
     if (!(e instanceof FamilyError)) return String(e);
     if (e.code === 'parent-exists') return t(`${RELATIVE_LABELS.ru[e.kind!]} уже указан(а). Выберите его на схеме, чтобы изменить.`, `${RELATIVE_LABELS.kk[e.kind!]} көрсетілген. Өзгерту үшін оны сызбадан таңдаңыз.`);
     if (e.code === 'two-parents') return t('Уже указаны два биологических родителя.', 'Екі биологиялық ата-ана көрсетілген.');
+    if (e.code === 'bad-parent') return t('Этого человека нельзя указать вторым родителем.', 'Бұл адамды екінші ата-ана ретінде көрсетуге болмайды.');
+    if (e.code === 'bad-union') return t('Союз между кровными предками и потомками указать нельзя.', 'Тікелей ата-баба мен ұрпақ арасында одақ көрсетуге болмайды.');
     if (e.code === 'remove-main') return t('Нельзя удалить главного человека древа.', 'Шежіренің басты адамын жоюға болмайды.');
     return t('Выберите родственника на схеме.', 'Сызбадан туысты таңдаңыз.');
   };
-  const add = (kind: RelativeKind) => {
-    try { const r = addRelative(members, current, kind, () => crypto.randomUUID(), lang); setMembers(r.members); setSelected(s => ({ ...s, [side]: r.selected })); setJustAdded(r.selected); setError(''); }
+  const union = (other: string, status: UnionStatus | null) => {
+    try {
+      const next = setUnion(members, current, other, status);
+      // Widowhood means the partner has died: mark it, as when a late spouse is added.
+      setMembers(status === 'widowed' ? next.map(m => m.id === other ? { ...m, deceased: true } : m) : next); setError('');
+    } catch (e) { setError(explain(e)); }
+  };
+  const add = (kind: RelativeKind, options?: AddOptions) => {
+    try { const r = addRelative(members, current, kind, () => crypto.randomUUID(), lang, options); setMembers(r.members); setSelected(s => ({ ...s, [side]: r.selected })); setJustAdded(r.selected); setError(''); }
     catch (e) { setError(explain(e)); }
   };
   const change = (patch: Partial<Member>, key: string) => { setError(''); setMembers(members.map(m => m.id === current ? { ...m, ...patch } : m), key || undefined); };
@@ -101,7 +110,7 @@ export function Family({ data, lang, view, onChange, notify }: { data: FamilyDat
     {view === 'risk' ? <Risk data={data} lang={lang} set={patch => commit({ ...data, ...patch })} /> : <div className="fam-layout">
       <section className="panel fam-graph">
         <header className="fam-graph-head"><h2>{t('Схема семьи', 'Отбасы сызбасы')}</h2><span>{people(members.length, lang)}</span></header>
-        <p className="form-tip fam-tip">{t('Нажмите на человека, затем на зелёный «+»: сверху — родители, справа — брат или сестра, снизу — дети.', 'Адамды, содан кейін жасыл «+» белгісін басыңыз: жоғарыда — ата-ана, оң жақта — бауыр, төменде — балалар.')}</p>
+        <p className="form-tip fam-tip">{t('Нажмите на человека, затем на зелёный значок: сверху — родители, слева «=» — супруг или партнёр, справа — брат или сестра, снизу — дети.', 'Адамды, содан кейін жасыл белгіні басыңыз: жоғарыда — ата-ана, сол жақта «=» — жұбайы немесе серігі, оң жақта — бауыр, төменде — балалар.')}</p>
         <PedigreeChart members={members} selected={current} meLabel={meLabel} lang={lang} onSelect={select} onAdd={add} />
         <div className="fam-legend" aria-label={t('Обозначения', 'Белгілер')}>
           <span><svg width="22" height="22" aria-hidden="true"><Shape sex="m" x={11} y={11} r={7} width={1.6} fill={COLORS.paper} stroke={COLORS.muted} /></svg>{t('Мужчина', 'Ер')}</span>
@@ -109,10 +118,12 @@ export function Family({ data, lang, view, onChange, notify }: { data: FamilyDat
           <span><svg width="22" height="22" aria-hidden="true"><Shape sex="u" x={11} y={11} r={6} width={1.6} fill={COLORS.paper} stroke={COLORS.muted} /></svg>{t('Пол не указан', 'Жынысы көрсетілмеген')}</span>
           <span><svg width="22" height="22" aria-hidden="true"><Shape sex="f" x={11} y={11} r={7} width={1.6} fill={COLORS.record} stroke={COLORS.muted} /></svg>{t('Есть запись о болезни', 'Ауру жазбасы бар')}</span>
           <span><svg width="22" height="22" aria-hidden="true"><Shape sex="u" x={11} y={11} r={6} width={1.6} fill={COLORS.unknown} stroke={COLORS.unknownLine} dashed /></svg>{t('Неизвестный', 'Белгісіз')}</span>
+          <span><svg width="22" height="22" aria-hidden="true"><Shape sex="m" x={11} y={11} r={6} width={1.6} fill={COLORS.paper} stroke={COLORS.muted} deceased /></svg>{t('Умер(ла)', 'Қайтыс болған')}</span>
+          {(['married', 'partner', 'divorced', 'widowed'] as const).map(s => <span key={s}><svg width="34" height="22" aria-hidden="true"><UnionLine x1={3} x2={31} y={11} status={s} /></svg>{{ married: t('Брак', 'Неке'), partner: t('Без брака', 'Некесіз'), divorced: t('Развод', 'Ажырасу'), widowed: t('Вдовство', 'Жесір қалу') }[s]}</span>)}
         </div>
         <p className="fam-muted">{t('Цвет означает запись со слов пользователя, а не подтверждённый диагноз.', 'Түс расталған диагнозды емес, пайдаланушының айтуы бойынша жазбаны білдіреді.')}</p>
       </section>
-      <MemberEditor person={person} members={members} justAdded={justAdded} lang={lang} error={error} onChange={change} onParents={setParents} onAdd={add} onRemove={remove} />
+      <MemberEditor person={person} members={members} justAdded={justAdded} lang={lang} error={error} onChange={change} onParents={setParents} onAdd={add} onUnion={union} onSelect={select} onRemove={remove} />
     </div>}
   </>;
 }
