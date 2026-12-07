@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { text, type Language } from '../domain/intake';
 import { families, isFormer, layout, NODE_GAP, partnersOf, plural, RELATIVE_LABELS, unions, unionStatus, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type UnionStatus } from './engine';
-import { conditionLabel, conditionText } from './model';
+import { conditionLabel, conditionText, isCured } from './model';
 
 /** Chart colours follow the Saulyq palette (docs/design.md). */
 export const COLORS = { ink: '#203b32', muted: '#63725e', line: '#b9c9b6', green: '#1d5847', halo: '#e3efcf', paper: '#fff', unknown: '#f4f7f2', unknownLine: '#9fb09c', record: '#1b1f1d', recordText: '#203b32' }; // record — the black fill of an affected person (pedigree convention)
@@ -33,7 +33,11 @@ export function OtherParent({ members, id, value, onChange, lang }: { members: M
 export function subtitle(m: Member, lang: Language) {
   const t = (ru: string, kk: string) => text(lang, ru, kk);
   if (m.unknown) return t('нажмите, чтобы уточнить', 'нақтылау үшін басыңыз');
-  if (m.conditions.length === 1) { const c = m.conditions[0], year = m.diagnosed?.[c]; return year ? `${short(conditionLabel(c, lang), 17)} · ${year}` : short(conditionLabel(c, lang), 24); }
+  if (m.conditions.length === 1) {
+    const c = m.conditions[0], year = m.diagnosed?.[c], label = conditionLabel(c, lang);
+    if (isCured(m, c)) { const until = m.resolved?.[c]; return `${short(label, until ? 14 : 18)} · ✓${until ? ' ' + until : ''}`; } // ✓ — cured
+    return year ? `${short(label, 17)} · ${year}` : short(label, 24);
+  }
   if (m.conditions.length > 1) return lang === 'ru' ? `${m.conditions.length} ${plural(m.conditions.length, ['запись', 'записи', 'записей'])} о болезнях` : `${m.conditions.length} ауру жазбасы`;
   if (m.age) return (lang === 'ru' ? `${m.age} ${plural(Number(m.age), ['год', 'года', 'лет'])}` : `${m.age} жас`) + (m.deceased ? ' †' : '');
   return m.deceased ? t('умер(ла)', 'қайтыс болған') : '';

@@ -78,6 +78,12 @@
 .fam-records b { font-size: 13px; font-weight: 520; overflow-wrap: anywhere; }
 .fam-record-dot { width: 10px; height: 10px; border-radius: 3px; background: #1b1f1d; }
 .fam-records .icon-button { width: 32px; height: 32px; color: #7a896d; }
+.fam-records li.is-cured .fam-record-dot { background: #fff; border: 2px solid #1b1f1d; }
+.fam-record-cure { grid-column: 2 / -1; display: flex; align-items: center; gap: 12px; min-height: 36px; }
+.fam-record-cure .checkbox-line { font-size: 12px; line-height: 1.4; align-items: center; }
+.fam-record-cure .checkbox-line input { margin-top: 0; }
+.fam-record-cure .fam-year { width: 92px; }
+.fam-legend-check { font-size: 13px; font-weight: 600; color: #1b1f1d; width: 22px; text-align: center; }
 .fam-year { position: relative; }
 .fam-year input { min-height: 36px !important; padding: 6px 9px !important; font-size: 13px !important; text-align: center; font-variant-numeric: tabular-nums; background: #fff !important; }
 .fam-year input[aria-invalid] { border-color: #c58484 !important; }

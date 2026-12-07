@@ -3,7 +3,7 @@ import { Plus, Trash2, X } from 'lucide-react';
 import { Button, Modal } from '../components/UI';
 import { text, type Language } from '../domain/intake';
 import { isAncestor, isFormer, RELATIVE_LABELS, unions, unionStatus, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type Sex, type UnionStatus } from './engine';
-import { CONDITIONS, conditionKey, conditionLabel, validYear, withYear, YEAR_MIN } from './model';
+import { CONDITIONS, conditionKey, conditionLabel, isCured, validYear, withResolved, withYear, YEAR_MIN } from './model';
 import { COLORS, coParents, OtherParent, Shape, fillOf, statusLabel } from './PedigreeChart';
 
 export function MemberEditor({ person, members, justAdded, lang, error, onChange, onParents, onAdd, onUnion, onSelect, onRemove }: {
@@ -29,7 +29,7 @@ export function MemberEditor({ person, members, justAdded, lang, error, onChange
   const list = [...new Set([...person.conditions, ...Object.keys(CONDITIONS)])].filter(c => conditionLabel(c, lang).toLocaleLowerCase().includes(q));
   const typed = filter.trim() ? conditionKey(filter) : '';
   const canAddCustom = !!typed && !person.conditions.includes(typed) && !list.some(c => c === typed);
-  const toggle = (c: string, on: boolean) => onChange(on ? { conditions: [...person.conditions, c] } : { conditions: person.conditions.filter(x => x !== c), diagnosed: withYear(person, c, null) }, '');
+  const toggle = (c: string, on: boolean) => onChange(on ? { conditions: [...person.conditions, c] } : { conditions: person.conditions.filter(x => x !== c), diagnosed: withYear(person, c, null), resolved: withResolved(person, c, undefined) }, '');
   const birthYear = person.age && !person.deceased ? new Date().getFullYear() - Number(person.age) : null;
   const addTyped = () => { if (typed && !person.conditions.includes(typed)) toggle(typed, true); setFilter(''); };
   const known = person.parents.map(p => members.find(m => m.id === p)).filter((p): p is Member => !!p && !p.unknown);
@@ -98,12 +98,21 @@ export function MemberEditor({ person, members, justAdded, lang, error, onChange
 
     {tab === 'health' && <>
       <p className="fam-muted">{t('Отметьте заболевания, о которых известно в семье. Это записи со слов, а не подтверждённые диагнозы.', 'Отбасында белгілі ауруларды белгілеңіз. Бұл расталған диагноз емес, айтуы бойынша жазба.')}</p>
-      {person.conditions.length > 0 && <ul className="fam-records" aria-label={t('Отмеченные заболевания', 'Белгіленген аурулар')}>{person.conditions.map(c => <li key={c}>
-        <span className="fam-record-dot" aria-hidden="true" /><b>{conditionLabel(c, lang)}</b>
-        <YearInput key={person.id + c} value={person.diagnosed?.[c]} birthYear={birthYear} lang={lang} label={t('Год диагноза', 'Диагноз жылы') + ': ' + conditionLabel(c, lang)} onChange={y => onChange({ diagnosed: withYear(person, c, y) }, `year:${person.id}:${c}`)} />
-        <button className="icon-button" onClick={() => toggle(c, false)} aria-label={t('Убрать', 'Алып тастау') + ': ' + conditionLabel(c, lang)}><X size={15} aria-hidden="true" /></button>
-      </li>)}</ul>}
-      {person.conditions.length > 0 && <p className="fam-muted fam-year-hint">{t('Год — когда поставили диагноз, если известен. Можно оставить пустым.', 'Жыл — диагноз қойылған жыл, белгілі болса. Бос қалдыруға болады.')}</p>}
+      {person.conditions.length > 0 && <ul className="fam-records" aria-label={t('Отмеченные заболевания', 'Белгіленген аурулар')}>{person.conditions.map(c => {
+        const label = conditionLabel(c, lang), cured = isCured(person, c), since = person.diagnosed?.[c];
+        const beforeBirth = { min: birthYear === null ? null : birthYear - 1, note: t('Раньше года рождения по возрасту', 'Жасы бойынша туған жылынан ерте') };
+        return <li key={c} className={cured ? 'is-cured' : ''}>
+          <span className="fam-record-dot" aria-hidden="true" /><b>{label}</b>
+          <YearInput key={person.id + c} value={since} soft={[beforeBirth]} lang={lang} label={t('Год диагноза', 'Диагноз жылы') + ': ' + label} onChange={y => onChange({ diagnosed: withYear(person, c, y) }, `year:${person.id}:${c}`)} />
+          <button className="icon-button" onClick={() => toggle(c, false)} aria-label={t('Убрать', 'Алып тастау') + ': ' + label}><X size={15} aria-hidden="true" /></button>
+          <div className="fam-record-cure">
+            <label className="checkbox-line"><input type="checkbox" checked={cured} onChange={e => onChange({ resolved: withResolved(person, c, e.target.checked ? null : undefined) }, '')} /><span>{t('Вылечено', 'Емделді')}</span></label>
+            {cured && <YearInput key={person.id + c + ':cured'} value={person.resolved?.[c] ?? undefined} lang={lang} label={t('Год выздоровления', 'Емделген жылы') + ': ' + label}
+              soft={[{ min: since ?? null, note: t('Раньше года диагноза', 'Диагноз жылынан ерте') }, beforeBirth]} onChange={y => onChange({ resolved: withResolved(person, c, y) }, `cured:${person.id}:${c}`)} />}
+          </div>
+        </li>;
+      })}</ul>}
+      {person.conditions.length > 0 && <p className="fam-muted fam-year-hint">{t('Год справа — когда поставили диагноз. У «Вылечено» — когда наступило выздоровление. Оба можно оставить пустыми.', 'Оң жақтағы жыл — диагноз қойылған жыл. «Емделді» жанындағысы — сауыққан жыл. Екеуін де бос қалдыруға болады.')}</p>}
       <div className="diary-field"><label htmlFor={id + '-search'}>{t('Найти или вписать заболевание', 'Ауруды табу немесе жазу')}</label>
         <input id={id + '-search'} autoComplete="off" maxLength={200} value={filter} onChange={e => setFilter(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && canAddCustom) addTyped(); }} />
       </div>
@@ -122,17 +131,20 @@ export function MemberEditor({ person, members, justAdded, lang, error, onChange
   </section>;
 }
 
-/** Year of diagnosis: saved once it is a valid year, cleared when emptied; typing in between stays local. */
-function YearInput({ value, birthYear, label, lang, onChange }: { value: number | undefined; birthYear: number | null; label: string; lang: Language; onChange: (year: number | null) => void }) {
+/**
+ * A year field: saved once it is a valid year, cleared when emptied; typing in between stays local.
+ * `soft` lists plausibility checks (not before birth, not before diagnosis) that warn but still save.
+ */
+function YearInput({ value, soft = [], label, lang, onChange }: { value: number | undefined; soft?: { min: number | null; note: string }[]; label: string; lang: Language; onChange: (year: number | null) => void }) {
   const [draft, setDraft] = useState(value ? String(value) : ''), id = useId();
   // Follow outside changes (undo, language switch) without wiping a year that is still being typed.
   useEffect(() => { setDraft(d => value !== undefined ? (String(value) === d ? d : String(value)) : d.length === 4 && validYear(Number(d)) ? '' : d); }, [value]);
   const n = Number(draft), complete = draft.length === 4, bad = complete && !validYear(n);
-  const early = complete && !bad && birthYear !== null && n < birthYear - 1;
+  const early = complete && !bad ? soft.find(s => s.min !== null && n < s.min)?.note : undefined;
   const t = (ru: string, kk: string) => text(lang, ru, kk);
   return <div className="fam-year">
     <input id={id} inputMode="numeric" maxLength={4} placeholder={t('Год', 'Жыл')} aria-label={label} aria-invalid={bad || undefined} aria-describedby={bad || early ? id + '-note' : undefined} value={draft}
       onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setDraft(v); if (v.length === 4 && validYear(Number(v))) onChange(Number(v)); else if (value !== undefined) onChange(null); }} />
-    {(bad || early) && <small id={id + '-note'} className={bad ? 'is-error' : ''}>{bad ? t(`С ${YEAR_MIN} по ${new Date().getFullYear()}`, `${YEAR_MIN}–${new Date().getFullYear()}`) : t('Раньше года рождения по возрасту', 'Жасы бойынша туған жылынан ерте')}</small>}
+    {(bad || early) && <small id={id + '-note'} className={bad ? 'is-error' : ''}>{bad ? t(`С ${YEAR_MIN} по ${new Date().getFullYear()}`, `${YEAR_MIN}–${new Date().getFullYear()}`) : early}</small>}
   </div>;
 }
