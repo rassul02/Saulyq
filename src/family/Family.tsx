@@ -1,0 +1,118 @@
+import { useEffect, useRef, useState } from 'react';
+import { Check, Undo2 } from 'lucide-react';
+import { Button } from '../components/UI';
+import { text, type Language } from '../domain/intake';
+import { addRelative, FamilyError, plural, RELATIVE_LABELS, removeMember, validParents, type Member, type RelativeKind } from './engine';
+import { mainLabel, type FamilyData, type Side } from './model';
+import { COLORS, PedigreeChart, Shape } from './PedigreeChart';
+import { MemberEditor } from './MemberEditor';
+import { Risk } from './Risk';
+import './family.css';
+
+export type FamilyView = 'tree' | 'partner' | 'risk';
+const people = (n: number, lang: Language) => lang === 'ru' ? `${n} ${plural(n, ['человек', 'человека', 'человек'])}` : `${n} адам`;
+
+export function Family({ data, lang, view, onChange, notify }: { data: FamilyData; lang: Language; view: FamilyView; onChange: (next: FamilyData) => void; notify: (message: string) => void }) {
+  const t = (ru: string, kk: string) => text(lang, ru, kk);
+  const [past, setPast] = useState<FamilyData[]>([]), lastKey = useRef<string | null>(null);
+  const [selected, setSelected] = useState<Record<Side, string>>({ a: 'a3', b: 'b3' });
+  const [error, setError] = useState(''), [justAdded, setJustAdded] = useState<string | null>(null);
+  const side: Side = view === 'partner' ? 'b' : 'a', members = data.trees[side], meLabel = mainLabel(side, lang);
+  const current = members.some(m => m.id === selected[side]) ? selected[side] : members.find(m => m.me)!.id;
+  const person = members.find(m => m.id === current);
+
+  /** Records an undo step; consecutive commits with the same key (typing in one field) merge. */
+  function commit(next: FamilyData, key?: string) {
+    if (!key || key !== lastKey.current) setPast(p => [...p.slice(-49), data]);
+    lastKey.current = key ?? null;
+    onChange(next);
+  }
+  function undo() {
+    if (!past.length) return;
+    onChange(past[past.length - 1]); setPast(p => p.slice(0, -1)); lastKey.current = null; setError('');
+    notify(t('Последнее изменение отменено', 'Соңғы өзгеріс болдырылмады'));
+  }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement | null)?.closest?.('input, select, textarea');
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !typing) { e.preventDefault(); undo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const setMembers = (next: Member[], key?: string) => commit({ ...data, trees: { ...data.trees, [side]: next } }, key);
+  const select = (id: string) => { setSelected(s => ({ ...s, [side]: id })); setError(''); if (id !== justAdded) setJustAdded(null); };
+  const explain = (e: unknown) => {
+    if (!(e instanceof FamilyError)) return String(e);
+    if (e.code === 'parent-exists') return t(`${RELATIVE_LABELS.ru[e.kind!]} уже указан(а). Выберите его на схеме, чтобы изменить.`, `${RELATIVE_LABELS.kk[e.kind!]} көрсетілген. Өзгерту үшін оны сызбадан таңдаңыз.`);
+    if (e.code === 'two-parents') return t('Уже указаны два биологических родителя.', 'Екі биологиялық ата-ана көрсетілген.');
+    if (e.code === 'remove-main') return t('Нельзя удалить главного человека древа.', 'Шежіренің басты адамын жоюға болмайды.');
+    return t('Выберите родственника на схеме.', 'Сызбадан туысты таңдаңыз.');
+  };
+  const add = (kind: RelativeKind) => {
+    try { const r = addRelative(members, current, kind, () => crypto.randomUUID(), lang); setMembers(r.members); setSelected(s => ({ ...s, [side]: r.selected })); setJustAdded(r.selected); setError(''); }
+    catch (e) { setError(explain(e)); }
+  };
+  const change = (patch: Partial<Member>, key: string) => { setError(''); setMembers(members.map(m => m.id === current ? { ...m, ...patch } : m), key || undefined); };
+  const setParents = (parents: string[]) => {
+    if (!validParents(members, current, parents)) { setError(t('Так связать нельзя: человек не может быть предком самого себя или указан дважды.', 'Бұлай байланыстыруға болмайды: адам өзінің арғы атасы бола алмайды немесе екі рет көрсетілген.')); return; }
+    change({ parents }, '');
+  };
+  const remove = () => {
+    try { const name = person?.name ?? ''; setMembers(removeMember(members, current)); select(members.find(m => m.me)!.id); notify(t(`«${name}» удалён(а) из древа`, `«${name}» шежіреден жойылды`)); }
+    catch (e) { setError(explain(e)); }
+  };
+
+  const mine = data.trees.a, me = mine.find(m => m.me)!;
+  const knownParents = me.parents.map(p => mine.find(m => m.id === p)).filter(p => p && !p.unknown).length;
+  const steps = [
+    { title: t('Укажите родителей', 'Ата-анаңызды көрсетіңіз'), done: knownParents >= 2 && me.parents.every(p => mine.find(m => m.id === p)?.name.trim()) },
+    { title: t('Добавьте других родственников', 'Басқа туыстарды қосыңыз'), done: mine.length >= 5 },
+    { title: t('Отметьте известные заболевания', 'Белгілі ауруларды белгілеңіз'), done: mine.some(m => m.conditions.length > 0) },
+    { title: t('Посмотрите риски вместе с партнёром', 'Серіктеспен бірге қауіптерді қараңыз'), done: data.consent },
+  ];
+  const done = steps.filter(s => s.done).length;
+
+  const views: { id: FamilyView; title: string; href: string }[] = [
+    { id: 'tree', title: t('Моя семья', 'Менің отбасым'), href: '#/family' },
+    { id: 'partner', title: t('Семья партнёра', 'Серіктестің отбасы'), href: '#/family/partner' },
+    { id: 'risk', title: t('Генетические риски', 'Генетикалық қауіптер'), href: '#/family/risk' },
+  ];
+  const heading = {
+    tree: [t('Моя семья', 'Менің отбасым'), t('Добавляйте родственников и отмечайте известные заболевания. Можно использовать псевдонимы.', 'Туыстарды қосып, белгілі ауруларды белгілеңіз. Бүркеншік аттарды қолдануға болады.')],
+    partner: [t('Семья партнёра', 'Серіктестің отбасы'), t('Родословная второго участника для совместного расчёта рисков.', 'Қауіптерді бірлесіп есептеуге арналған екінші қатысушының шежіресі.')],
+    risk: [t('Наследственные риски', 'Тұқым қуалайтын қауіптер'), t('Учебный расчёт для одного гена — три простых шага.', 'Бір генге арналған оқу есебі — үш қарапайым қадам.')],
+  }[view];
+
+  return <>
+    <div className="page-heading fam-heading">
+      <div><p className="welcome-label">{t('Семейный анамнез · GeneTree', 'Отбасылық анамнез · GeneTree')}</p><h1>{heading[0]}</h1><p>{heading[1]}</p></div>
+      <Button variant="secondary" onClick={undo} disabled={!past.length} title={t('Отменить (Ctrl/⌘+Z)', 'Болдырмау (Ctrl/⌘+Z)')}><Undo2 size={16} aria-hidden="true" />{t('Отменить', 'Болдырмау')}</Button>
+    </div>
+    <nav className="range-switch fam-switch" aria-label={t('Разделы семейного анамнеза', 'Отбасылық анамнез бөлімдері')}>{views.map(v => <a key={v.id} href={v.href} className={view === v.id ? 'selected' : ''} aria-current={view === v.id ? 'page' : undefined}>{v.title}</a>)}</nav>
+
+    {view === 'tree' && <section className="fam-progress" aria-label={t('Прогресс', 'Үдеріс')}>
+      <div className="fam-progress-head"><h2>{t('Ваш прогресс', 'Сіздің үдерісіңіз')}</h2><span>{done} {t('из', '/')} {steps.length}</span></div>
+      <div className="fam-track"><div style={{ width: `${(done / steps.length) * 100}%` }} /></div>
+      <ol>{steps.map((s, i) => <li key={s.title} className={s.done ? 'is-done' : ''}><span className="step-number" aria-hidden="true">{s.done ? <Check size={13} /> : i + 1}</span>{s.title}{s.done && <span className="sr-only"> — {t('готово', 'дайын')}</span>}</li>)}</ol>
+    </section>}
+
+    {view === 'risk' ? <Risk data={data} lang={lang} set={patch => commit({ ...data, ...patch })} /> : <div className="fam-layout">
+      <section className="panel fam-graph">
+        <header className="fam-graph-head"><h2>{t('Схема семьи', 'Отбасы сызбасы')}</h2><span>{people(members.length, lang)}</span></header>
+        <p className="form-tip fam-tip">{t('Нажмите на человека, затем на зелёный «+»: сверху — родители, справа — брат или сестра, снизу — дети.', 'Адамды, содан кейін жасыл «+» белгісін басыңыз: жоғарыда — ата-ана, оң жақта — бауыр, төменде — балалар.')}</p>
+        <PedigreeChart members={members} selected={current} meLabel={meLabel} lang={lang} onSelect={select} onAdd={add} />
+        <div className="fam-legend" aria-label={t('Обозначения', 'Белгілер')}>
+          <span><svg width="22" height="22" aria-hidden="true"><Shape sex="m" x={11} y={11} r={7} width={1.6} fill={COLORS.paper} stroke={COLORS.muted} /></svg>{t('Мужчина', 'Ер')}</span>
+          <span><svg width="22" height="22" aria-hidden="true"><Shape sex="f" x={11} y={11} r={7} width={1.6} fill={COLORS.paper} stroke={COLORS.muted} /></svg>{t('Женщина', 'Әйел')}</span>
+          <span><svg width="22" height="22" aria-hidden="true"><Shape sex="u" x={11} y={11} r={6} width={1.6} fill={COLORS.paper} stroke={COLORS.muted} /></svg>{t('Пол не указан', 'Жынысы көрсетілмеген')}</span>
+          <span><svg width="22" height="22" aria-hidden="true"><Shape sex="f" x={11} y={11} r={7} width={1.6} fill={COLORS.record} stroke={COLORS.muted} /></svg>{t('Есть запись о болезни', 'Ауру жазбасы бар')}</span>
+          <span><svg width="22" height="22" aria-hidden="true"><Shape sex="u" x={11} y={11} r={6} width={1.6} fill={COLORS.unknown} stroke={COLORS.unknownLine} dashed /></svg>{t('Неизвестный', 'Белгісіз')}</span>
+        </div>
+        <p className="fam-muted">{t('Цвет означает запись со слов пользователя, а не подтверждённый диагноз.', 'Түс расталған диагнозды емес, пайдаланушының айтуы бойынша жазбаны білдіреді.')}</p>
+      </section>
+      <MemberEditor person={person} members={members} justAdded={justAdded} lang={lang} error={error} onChange={change} onParents={setParents} onAdd={add} onRemove={remove} />
+    </div>}
+  </>;
+}

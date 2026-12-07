@@ -1,0 +1,72 @@
+import type { Language } from '../domain/intake';
+import type { Genotype, Member, Sex } from './engine';
+
+export type Side = 'a' | 'b';
+export type FamilyData = { version: 1; trees: Record<Side, Member[]>; consent: boolean; ga: Genotype; gb: Genotype };
+export const FAMILY_KEY = 'saulyq.family.v1';
+
+/** Catalog conditions are stored as `@id`, so the label follows the interface language. */
+export const CONDITIONS: Record<string, Record<Language, string>> = {
+  '@diabetes2': { ru: 'Сахарный диабет 2 типа', kk: '2 типті қант диабеті' },
+  '@hypertension': { ru: 'Артериальная гипертензия', kk: 'Артериялық гипертензия' },
+  '@cystic-fibrosis': { ru: 'Муковисцидоз', kk: 'Муковисцидоз' },
+  '@pku': { ru: 'Фенилкетонурия', kk: 'Фенилкетонурия' },
+  '@huntington': { ru: 'Болезнь Хантингтона', kk: 'Хантингтон ауруы' },
+  '@hemophilia': { ru: 'Гемофилия', kk: 'Гемофилия' },
+  '@breast-cancer': { ru: 'Рак молочной железы', kk: 'Сүт безі обыры' },
+  '@epilepsy': { ru: 'Эпилепсия', kk: 'Эпилепсия' },
+};
+export const conditionLabel = (c: string, lang: Language) => CONDITIONS[c]?.[lang] ?? c;
+/** Typed text that matches a catalog label in either language becomes the catalog id. */
+export function conditionKey(typed: string) {
+  const value = typed.trim().replace(/^@+/, ''), lower = value.toLocaleLowerCase();
+  return Object.entries(CONDITIONS).find(([, l]) => l.ru.toLocaleLowerCase() === lower || l.kk.toLocaleLowerCase() === lower)?.[0] ?? value;
+}
+
+const NAMES: Record<Language, { father: string; mother: string; me: string; partner: string }> = {
+  ru: { father: 'Отец', mother: 'Мать', me: 'Я', partner: 'Партнёр' },
+  kk: { father: 'Әке', mother: 'Ана', me: 'Мен', partner: 'Серіктес' },
+};
+export const mainLabel = (side: Side, lang: Language) => side === 'a' ? NAMES[lang].me : NAMES[lang].partner;
+
+function seed(side: Side, lang: Language, sex: Sex, demo: boolean): Member[] {
+  const n = NAMES[lang];
+  return [
+    { id: side + '1', name: n.father, sex: 'm', age: demo ? '53' : '', parents: [], conditions: demo && side === 'a' ? ['@hypertension'] : [] },
+    { id: side + '2', name: n.mother, sex: 'f', age: demo ? '51' : '', parents: [], conditions: demo && side === 'b' ? ['@diabetes2'] : [] },
+    { id: side + '3', name: mainLabel(side, lang), sex, age: demo ? '29' : '', parents: [side + '1', side + '2'], conditions: [], me: true },
+  ];
+}
+export function createFamily(lang: Language, demo = false): FamilyData {
+  return { version: 1, trees: { a: seed('a', lang, 'u', demo), b: seed('b', lang, 'u', demo) }, consent: false, ga: '?', gb: '?' };
+}
+
+const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const short = (v: unknown, max: number) => typeof v === 'string' && v.length <= max;
+function validTree(tree: unknown): tree is Member[] {
+  if (!Array.isArray(tree) || !tree.length || tree.length > 300) return false;
+  const ids = new Set<string>();
+  for (const m of tree) {
+    if (!object(m) || !short(m.id, 64) || !(m.id as string) || ids.has(m.id as string)) return false;
+    ids.add(m.id as string);
+    if (!short(m.name, 200) || !['m', 'f', 'u'].includes(m.sex as string) || !short(m.age, 3) || (m.age !== '' && !/^\d{1,3}$/.test(m.age as string))) return false;
+    if (!Array.isArray(m.parents) || m.parents.length > 2 || !m.parents.every(p => short(p, 64))) return false;
+    if (!Array.isArray(m.conditions) || m.conditions.length > 50 || !m.conditions.every(c => short(c, 200) && c)) return false;
+    if ((m.me !== undefined && typeof m.me !== 'boolean') || (m.unknown !== undefined && typeof m.unknown !== 'boolean')) return false;
+  }
+  return tree.filter(m => m.me).length === 1 && tree.every(m => m.parents.every((p: string) => ids.has(p) && p !== m.id));
+}
+export function decodeFamily(raw: string): FamilyData | null {
+  try {
+    const d: unknown = JSON.parse(raw);
+    if (!object(d) || d.version !== 1 || !object(d.trees) || !validTree(d.trees.a) || !validTree(d.trees.b) || typeof d.consent !== 'boolean') return null;
+    if (![d.ga, d.gb].every(g => ['?', 'AA', 'Aa', 'aa'].includes(g as string))) return null;
+    return { version: 1, trees: { a: d.trees.a, b: d.trees.b }, consent: d.consent, ga: d.ga as Genotype, gb: d.gb as Genotype };
+  } catch { return null; }
+}
+export function readFamily() {
+  try { const raw = localStorage.getItem(FAMILY_KEY); const family = raw ? decodeFamily(raw) : null; return { family, error: !!raw && !family }; }
+  catch { return { family: null, error: true }; }
+}
+export function storeFamily(family: FamilyData): boolean { try { localStorage.setItem(FAMILY_KEY, JSON.stringify(family)); return true; } catch { return false; } }
+export function removeFamily(): boolean { try { localStorage.removeItem(FAMILY_KEY); return true; } catch { return false; } }
