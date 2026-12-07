@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { text, type Language } from '../domain/intake';
 import { families, isFormer, layout, NODE_GAP, partnersOf, plural, RELATIVE_LABELS, unions, unionStatus, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type UnionStatus } from './engine';
-import { conditionLabel } from './model';
+import { conditionLabel, conditionText } from './model';
 
 /** Chart colours follow the Saulyq palette (docs/design.md). */
-export const COLORS = { ink: '#203b32', muted: '#63725e', line: '#b9c9b6', green: '#1d5847', halo: '#e3efcf', paper: '#fff', unknown: '#f4f7f2', unknownLine: '#9fb09c', record: '#efcdb8', recordText: '#9a4a32' };
+export const COLORS = { ink: '#203b32', muted: '#63725e', line: '#b9c9b6', green: '#1d5847', halo: '#e3efcf', paper: '#fff', unknown: '#f4f7f2', unknownLine: '#9fb09c', record: '#1b1f1d', recordText: '#203b32' }; // record — the black fill of an affected person (pedigree convention)
 type Group = 'parents' | 'siblings' | 'children' | 'spouse';
 type Menu = { group: Group; left: number; top: number };
 const GROUPS: Record<Exclude<Group, 'spouse'>, RelativeKind[]> = { parents: ['father', 'mother'], siblings: ['brother', 'sister'], children: ['son', 'daughter'] };
@@ -33,7 +33,7 @@ export function OtherParent({ members, id, value, onChange, lang }: { members: M
 export function subtitle(m: Member, lang: Language) {
   const t = (ru: string, kk: string) => text(lang, ru, kk);
   if (m.unknown) return t('нажмите, чтобы уточнить', 'нақтылау үшін басыңыз');
-  if (m.conditions.length === 1) return short(conditionLabel(m.conditions[0], lang), 24);
+  if (m.conditions.length === 1) { const c = m.conditions[0], year = m.diagnosed?.[c]; return year ? `${short(conditionLabel(c, lang), 17)} · ${year}` : short(conditionLabel(c, lang), 24); }
   if (m.conditions.length > 1) return lang === 'ru' ? `${m.conditions.length} ${plural(m.conditions.length, ['запись', 'записи', 'записей'])} о болезнях` : `${m.conditions.length} ауру жазбасы`;
   if (m.age) return (lang === 'ru' ? `${m.age} ${plural(Number(m.age), ['год', 'года', 'лет'])}` : `${m.age} жас`) + (m.deceased ? ' †' : '');
   return m.deceased ? t('умер(ла)', 'қайтыс болған') : '';
@@ -122,7 +122,7 @@ export function PedigreeChart({ members, selected, meLabel, lang, onSelect, onAd
         {members.map(m => {
           const { x, y } = pos[m.id], isSel = m.id === selected;
           const stroke = isSel ? COLORS.green : m.unknown ? COLORS.unknownLine : COLORS.muted;
-          const label = [m.name + (m.me ? ` (${meLabel})` : ''), m.deceased ? t('умер(ла)', 'қайтыс болған') : '', ...m.conditions.map(c => conditionLabel(c, lang))].filter(Boolean);
+          const label = [m.name + (m.me ? ` (${meLabel})` : ''), m.deceased ? t('умер(ла)', 'қайтыс болған') : '', ...m.conditions.map(c => conditionText(m, c, lang))].filter(Boolean);
           return <g key={m.id} className={'fam-node' + (isSel ? ' selected' : '')} tabIndex={0} role="button" aria-pressed={isSel} aria-label={label.join(', ')}
             onClick={e => { e.stopPropagation(); onSelect(m.id); }}
             onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(m.id); } }}>
@@ -138,7 +138,7 @@ export function PedigreeChart({ members, selected, meLabel, lang, onSelect, onAd
               <text x={x + 23} y={y - 22} fontSize="11.5" fontWeight="550" fill="#fff">{meLabel}</text>
             </g>}
             <text x={x} y={y + 42} textAnchor="middle" fontSize="14" fontWeight={isSel ? 600 : 480} fill={m.unknown ? COLORS.muted : COLORS.ink}>{short(m.name, 20)}</text>
-            <text x={x} y={y + 59} textAnchor="middle" fontSize="11" fill={m.conditions.length ? COLORS.recordText : COLORS.muted}>{subtitle(m, lang)}</text>
+            <text x={x} y={y + 59} textAnchor="middle" fontSize="11" fontWeight={m.conditions.length ? 550 : 400} fill={m.conditions.length ? COLORS.recordText : COLORS.muted}>{subtitle(m, lang)}</text>
           </g>;
         })}
         {person && pos[person.id] && (() => {

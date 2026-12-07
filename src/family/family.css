@@ -61,7 +61,7 @@
 .fam-editor-head h2 { font-size: 19px; letter-spacing: -.5px; overflow-wrap: anywhere; }
 .fam-editor-head span { font-size: 12px; color: var(--muted); }
 .fam-editor .sheet-tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.fam-count { background: #c9785e; color: #fff; border-radius: 9px; padding: 0 6px; font-size: 10px; line-height: 17px; font-variant-numeric: tabular-nums; }
+.fam-count { background: #1b1f1d; color: #fff; border-radius: 9px; padding: 0 6px; font-size: 10px; line-height: 17px; font-variant-numeric: tabular-nums; }
 .fam-editor .diary-detail { margin-bottom: 20px; }
 .fam-editor .choice { font-size: 12px; }
 .fam-relatives { margin: 4px 0 18px; padding: 15px; background: #f3f6ec; border: 1px solid #e6edda; border-radius: 9px; }
@@ -73,9 +73,17 @@
 .fam-advanced summary { cursor: pointer; color: #5a6f61; font-weight: 500; padding: 6px 0; min-height: 32px; }
 .fam-advanced > p { font-size: 11px; color: var(--muted); margin: 2px 0 12px; line-height: 1.7; }
 .fam-remove { margin-top: 12px; font-size: 13px; min-height: 41px; }
-.fam-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 16px; }
-.fam-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #ecd5cb; background: #fcf1ec; color: #8f4a33; border-radius: 6px; padding: 5px 9px; font-size: 12px; min-height: 30px; }
-.fam-chip:hover { background: #f8e2d8; border-color: #d9b2a0; }
+.fam-records { list-style: none; padding: 0; margin: 14px 0 6px; display: grid; gap: 6px; }
+.fam-records li { display: grid; grid-template-columns: auto minmax(0, 1fr) 92px auto; gap: 9px; align-items: center; padding: 8px 6px 8px 12px; background: #f5f7f2; border: 1px solid #e6ebe1; border-radius: 9px; }
+.fam-records b { font-size: 13px; font-weight: 520; overflow-wrap: anywhere; }
+.fam-record-dot { width: 10px; height: 10px; border-radius: 3px; background: #1b1f1d; }
+.fam-records .icon-button { width: 32px; height: 32px; color: #7a896d; }
+.fam-year { position: relative; }
+.fam-year input { min-height: 36px !important; padding: 6px 9px !important; font-size: 13px !important; text-align: center; font-variant-numeric: tabular-nums; background: #fff !important; }
+.fam-year input[aria-invalid] { border-color: #c58484 !important; }
+.fam-year small { display: block; font-size: 10px; line-height: 1.4; color: #8a6d2f; margin-top: 3px; text-align: center; }
+.fam-year small.is-error { color: #a13e3e; }
+.fam-year-hint { margin: 0 0 16px !important; font-size: 11px !important; }
 .fam-conditions { max-height: 250px; overflow: auto; overscroll-behavior: contain; margin-bottom: 12px; display: grid; gap: 9px; }
 .fam-conditions .checkbox-line { font-size: 13px; line-height: 1.6; }
 
@@ -149,6 +157,8 @@
   .fam-popover { width: min(260px, calc(100vw - 40px)); }
   .fam-union-row { grid-template-columns: minmax(0, 1fr) 120px auto; }
   .fam-union-row select { font-size: 14px; }
+  .fam-records li { grid-template-columns: auto minmax(0, 1fr) 84px auto; }
+  .fam-year input { font-size: 16px !important; }
   .fam-union-actions .button { font-size: 13px; min-height: 40px; }
 }
 @media print { .fam-switch, .fam-heading .button, .fam-progress { display: none; } }

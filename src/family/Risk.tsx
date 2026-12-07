@@ -5,7 +5,7 @@ import { conditionLabel, type FamilyData } from './model';
 
 export function familyHistory(members: Member[], lang: Language) {
   const byCondition = new Map<string, string[]>();
-  for (const m of members) for (const c of m.conditions) byCondition.set(c, [...(byCondition.get(c) ?? []), m.name]);
+  for (const m of members) for (const c of m.conditions) { const year = m.diagnosed?.[c]; byCondition.set(c, [...(byCondition.get(c) ?? []), m.name + (year ? (lang === 'ru' ? ` (с ${year})` : ` (${year} жылдан)`) : '')]); }
   return [...byCondition.entries()].map(([c, who]) => [conditionLabel(c, lang), who] as const);
 }
 
