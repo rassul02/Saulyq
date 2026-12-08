@@ -39,7 +39,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -r requirements-dev.in
 .venv/bin/python scripts/make_secrets.py          # backend/.secrets, права 600; не перезаписывает
 ```
 
-На машине с базой нужны `deploy/db/` и три файла паролей: `postgres_password`, `migrator_password`, `app_password` в `deploy/db/.secrets/`. Затем там:
+На машине с базой нужны `deploy/db/` и три файла паролей: `postgres_password`, `migrator_password`, `app_password` в `deploy/db/.secrets/`. На Linux PostgreSQL в контейнере работает от другого пользователя, поэтому ему нужен доступ на чтение этих трёх файлов (`chmod 644`). Сами файлы при этом держите в папке, закрытой для других пользователей машины. Затем там:
 
 ```sh
 docker compose up -d --wait                       # из папки с compose.yaml; порт 127.0.0.1:55432 (SAULYQ_DB_HOST_PORT)
