@@ -58,4 +58,20 @@ npm run dev      # Vite проксирует /api на 127.0.0.1:8000
 
 `make test-api` — тесты на базе `saulyq_test` (её создаёт `deploy/db/init/01-roles.sh`). В CI те же тесты идут против PostgreSQL в контейнере.
 
+## Публичная ссылка для своих (preview)
+
+Временная ссылка через HTTPS-туннель (Cloudflare quick tunnel) для теста на вымышленных данных. Это не рабочее развёртывание: бэкапов нет, сервер живёт, пока включён компьютер.
+
+```sh
+npm run build
+cloudflared tunnel --url http://127.0.0.1:8001     # запомнить адрес https://…trycloudflare.com
+cd backend && SAULYQ_ENVIRONMENT=preview SAULYQ_COOKIE_SECURE=true \
+  SAULYQ_ALLOWED_ORIGINS=https://…trycloudflare.com SAULYQ_STATIC_DIR=../dist \
+  SAULYQ_SECRETS_DIR=.secrets SAULYQ_DB_PORT=15432 \
+  .venv/bin/uvicorn saulyq.main:create_app --factory --host 127.0.0.1 --port 8001 \
+  --proxy-headers --forwarded-allow-ips 127.0.0.1
+```
+
+`preview` принимает только `https://`-адреса и требует `Secure`-cookie. Один процесс отдаёт и сайт, и `/api` с теми же заголовками, что nginx (CSP и др.). `--proxy-headers` нужен, чтобы ограничение попыток входа считало настоящий адрес посетителя, а не `127.0.0.1` туннеля.
+
 **Ключ `data_keys` нельзя терять:** без него записи в базе не расшифровать. Резервное копирование ключей и базы пока не настроено.
