@@ -59,12 +59,17 @@ jobs:
       - name: Throwaway secrets and PostgreSQL
         run: |
           python scripts/make_secrets.py .secrets
+          # Postgres in the container runs as another user: it must be able to read the throwaway DB passwords.
+          chmod 644 .secrets/*_password
           ln -s ../../backend/.secrets ../deploy/db/.secrets
           docker compose -f ../deploy/db/compose.yaml -p saulyq-ci-db up -d --wait
       - name: Tests (migrations, auth, ownership, encryption)
         env:
           SAULYQ_DB_PORT: '55432'
         run: pytest -q
+      - name: Database logs
+        if: failure()
+        run: docker compose -f ../deploy/db/compose.yaml -p saulyq-ci-db logs
       - name: Stop database
         if: always()
         run: docker compose -f ../deploy/db/compose.yaml -p saulyq-ci-db down -v
