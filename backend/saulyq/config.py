@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     session_hours: int = 12
     rate_limit_enabled: bool = True
     docs_enabled: bool = False
+    # Preview only: serve the built web app (dist/) from the same origin as the API.
+    static_dir: str = ""
 
     def secret_path(self, name: str) -> Path:
         return Path(self.secrets_dir) / name
@@ -41,9 +43,15 @@ class Settings(BaseSettings):
         return sorted({urlparse(s).hostname for s in self.origins} | {"api", "testserver"})
 
     def validate_runtime(self) -> None:
-        if self.environment not in {"local", "test"}:
-            raise ValueError("This distribution supports local/test only; public deployment requires a separate review.")
-        if not self.origins or any(urlparse(o).hostname not in LOOPBACK for o in self.origins):
+        if self.environment == "preview":
+            # A short-lived public test link (an HTTPS tunnel) for people the team knows, on made-up data. Not production.
+            if not self.origins or any(urlparse(o).scheme != "https" for o in self.origins):
+                raise ValueError("Preview only accepts https:// origins.")
+            if not self.cookie_secure:
+                raise ValueError("Preview requires SAULYQ_COOKIE_SECURE=true.")
+        elif self.environment not in {"local", "test"}:
+            raise ValueError("Supported environments: local, test, preview; production deployment requires a separate review.")
+        elif not self.origins or any(urlparse(o).hostname not in LOOPBACK for o in self.origins):
             raise ValueError("Local configuration only accepts loopback origins.")
         for name in ["app_password", "data_keys", "hmac_key"]:
             if not self.secret_path(name).is_file():

@@ -37,3 +37,19 @@ def test_cipher_binds_context(tmp_path):
     assert box.decrypt(blob, "patient:1") == {"a": 1}
     with pytest.raises(InvalidTag):
         box.decrypt(blob, "patient:2")
+
+
+def test_preview_needs_https_origin_and_secure_cookie(tmp_path):
+    from saulyq.config import Settings
+    for name in ["app_password", "hmac_key"]:
+        (tmp_path / name).write_text("x" * 40)
+    (tmp_path / "data_keys").write_text("{}")
+    ok = Settings(environment="preview", secrets_dir=str(tmp_path), allowed_origins="https://x.trycloudflare.com", cookie_secure=True)
+    ok.validate_runtime()
+    for bad in [dict(allowed_origins="http://x.example", cookie_secure=True), dict(allowed_origins="https://x.example", cookie_secure=False)]:
+        with pytest.raises(ValueError):
+            Settings(environment="preview", secrets_dir=str(tmp_path), **bad).validate_runtime()
+    with pytest.raises(ValueError):
+        Settings(environment="production", secrets_dir=str(tmp_path)).validate_runtime()
+    with pytest.raises(ValueError):
+        Settings(environment="local", secrets_dir=str(tmp_path), allowed_origins="https://x.example").validate_runtime()

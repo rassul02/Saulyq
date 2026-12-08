@@ -1,7 +1,9 @@
 import uuid
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .config import Settings, get_settings
@@ -12,6 +14,9 @@ from .security import Signer
 
 SAFE = {"GET", "HEAD", "OPTIONS"}
 MAX_BODY = 5 * 1024 * 1024  # a diary of ten years is well under this
+# Same policy as deploy/nginx.conf, for when the API also serves the web app (preview).
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; "
+       "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 
 
 def create_app(cfg: Settings | None = None) -> FastAPI:
@@ -45,6 +50,9 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Request-ID"] = request.state.request_id
+        response.headers["Content-Security-Policy"] = CSP
+        if cfg.cookie_secure:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=cfg.hosts)
@@ -54,5 +62,10 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
     @app.get("/api/health")
     def health():
         return {"status": "ok"}
+
+    if cfg.static_dir:
+        if not (Path(cfg.static_dir) / "index.html").is_file():
+            raise ValueError("SAULYQ_STATIC_DIR has no index.html; run npm run build.")
+        app.mount("/", StaticFiles(directory=cfg.static_dir, html=True), name="web")
 
     return app
