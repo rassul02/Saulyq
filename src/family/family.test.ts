@@ -205,3 +205,20 @@ describe('family data', () => {
     expect(decodeFamily('{not json')).toBeNull();
   });
 });
+
+describe('tree picture as PDF', () => {
+  it('wraps a JPEG in a one-page PDF with a correct cross-reference table', async () => {
+    const { jpegToPdf } = await import('./treeExport');
+    const jpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3, 0xff, 0xd9]);
+    const pdf = jpegToPdf(jpeg, 1200, 800), raw = new TextDecoder('latin1').decode(pdf);
+    expect(raw.startsWith('%PDF-1.4')).toBe(true);
+    expect(raw.trimEnd().endsWith('%%EOF')).toBe(true);
+    expect(raw).toContain('/MediaBox [0 0 842 595]'); // wide picture — landscape page
+    expect(raw).toContain('/Width 1200 /Height 800');
+    expect(raw).toContain('/Length 7 >>');
+    const offsets = [...raw.matchAll(/(\d{10}) 00000 n/g)].map(m => Number(m[1]));
+    offsets.forEach((o, i) => expect(raw.startsWith(`${i + 1} 0 obj\n`, o)).toBe(true));
+    expect(Number(raw.match(/startxref\n(\d+)/)![1])).toBe(raw.indexOf('xref\n'));
+    expect(new TextDecoder('latin1').decode(jpegToPdf(jpeg, 600, 900))).toContain('/MediaBox [0 0 595 842]');
+  });
+});

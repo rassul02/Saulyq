@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Undo2 } from 'lucide-react';
+import { Check, ChevronDown, Download, Undo2 } from 'lucide-react';
 import { Button } from '../components/UI';
 import { text, type Language } from '../domain/intake';
 import { addRelative, FamilyError, plural, RELATIVE_LABELS, removeMember, setUnion, validParents, type AddOptions, type Member, type RelativeKind, type UnionStatus } from './engine';
@@ -7,6 +7,7 @@ import { mainLabel, type FamilyData, type Side } from './model';
 import { COLORS, PedigreeChart, Shape, UnionLine } from './PedigreeChart';
 import { MemberEditor } from './MemberEditor';
 import { Risk } from './Risk';
+import { jpegToPdf, svgToJpeg, treeSvg } from './treeExport';
 import './family.css';
 
 export type FamilyView = 'tree' | 'partner' | 'risk';
@@ -14,7 +15,8 @@ const people = (n: number, lang: Language) => lang === 'ru' ? `${n} ${plural(n, 
 
 export function Family({ data, lang, view, onChange, notify }: { data: FamilyData; lang: Language; view: FamilyView; onChange: (next: FamilyData) => void; notify: (message: string) => void }) {
   const t = (ru: string, kk: string) => text(lang, ru, kk);
-  const [past, setPast] = useState<FamilyData[]>([]), lastKey = useRef<string | null>(null);
+  const [past, setPast] = useState<FamilyData[]>([]), lastKey = useRef<string | null>(null), exportMenu = useRef<HTMLDetailsElement>(null);
+  const [exporting, setExporting] = useState(false);
   const [selected, setSelected] = useState<Record<Side, string>>({ a: 'a3', b: 'b3' });
   const [error, setError] = useState(''), [justAdded, setJustAdded] = useState<string | null>(null);
   const side: Side = view === 'partner' ? 'b' : 'a', members = data.trees[side], meLabel = mainLabel(side, lang);
@@ -40,6 +42,12 @@ export function Family({ data, lang, view, onChange, notify }: { data: FamilyDat
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  useEffect(() => { // the download menu closes on a click elsewhere or Escape, like other menus
+    const close = (e: Event) => { const menu = exportMenu.current; if (menu?.open && (e.type === 'keydown' ? (e as KeyboardEvent).key === 'Escape' : !menu.contains(e.target as Node))) menu.open = false; };
+    document.addEventListener('click', close); document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('click', close); document.removeEventListener('keydown', close); };
+  }, []);
 
   const setMembers = (next: Member[], key?: string) => commit({ ...data, trees: { ...data.trees, [side]: next } }, key);
   const select = (id: string) => { setSelected(s => ({ ...s, [side]: id })); setError(''); if (id !== justAdded) setJustAdded(null); };
@@ -73,6 +81,24 @@ export function Family({ data, lang, view, onChange, notify }: { data: FamilyDat
     catch (e) { setError(explain(e)); }
   };
 
+  function save(blob: Blob, ext: string) {
+    const url = URL.createObjectURL(blob), link = document.createElement('a');
+    link.href = url; link.download = `saulyq-family-${side === 'a' ? 'my' : 'partner'}-${new Date().toISOString().slice(0, 10)}.${ext}`; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
+  async function exportTree(format: 'pdf' | 'jpg') {
+    exportMenu.current?.removeAttribute('open');
+    setExporting(true);
+    try {
+      const title = `${t('Семейное древо', 'Отбасылық шежіре')} · ${side === 'a' ? t('Моя семья', 'Менің отбасым') : t('Семья партнёра', 'Серіктестің отбасы')}`;
+      const { svg, width, height } = await treeSvg(members, meLabel, title, lang);
+      const jpeg = await svgToJpeg(svg, width, height);
+      if (format === 'jpg') save(new Blob([jpeg.bytes], { type: 'image/jpeg' }), 'jpg');
+      else save(new Blob([jpegToPdf(jpeg.bytes, jpeg.width, jpeg.height)], { type: 'application/pdf' }), 'pdf');
+    } catch { notify(t('Не удалось подготовить файл. Попробуйте ещё раз.', 'Файлды дайындау мүмкін болмады. Қайталап көріңіз.')); }
+    finally { setExporting(false); }
+  }
+
   const mine = data.trees.a, me = mine.find(m => m.me)!;
   const knownParents = me.parents.map(p => mine.find(m => m.id === p)).filter(p => p && !p.unknown).length;
   const steps = [
@@ -97,7 +123,16 @@ export function Family({ data, lang, view, onChange, notify }: { data: FamilyDat
   return <>
     <div className="page-heading fam-heading">
       <div><p className="welcome-label">{t('Семейный анамнез · GeneTree', 'Отбасылық анамнез · GeneTree')}</p><h1>{heading[0]}</h1><p>{heading[1]}</p></div>
-      <Button variant="secondary" onClick={undo} disabled={!past.length} title={t('Отменить (Ctrl/⌘+Z)', 'Болдырмау (Ctrl/⌘+Z)')}><Undo2 size={16} aria-hidden="true" />{t('Отменить', 'Болдырмау')}</Button>
+      <div className="fam-actions">
+        {view !== 'risk' && <details className="fam-export" ref={exportMenu}>
+            <summary className="button button-secondary" aria-disabled={exporting}><Download size={16} aria-hidden="true" />{exporting ? t('Готовим файл…', 'Файл дайындалуда…') : t('Скачать древо', 'Шежірені жүктеп алу')}<ChevronDown size={14} aria-hidden="true" /></summary>
+            <div className="fam-export-menu">
+              <button type="button" disabled={exporting} onClick={() => void exportTree('pdf')}><b>PDF</b><span>{t('Для печати и врача', 'Басып шығару және дәрігер үшін')}</span></button>
+              <button type="button" disabled={exporting} onClick={() => void exportTree('jpg')}><b>JPEG</b><span>{t('Картинка для телефона и мессенджеров', 'Телефон мен мессенджерлерге арналған сурет')}</span></button>
+            </div>
+          </details>}
+        <Button variant="secondary" onClick={undo} disabled={!past.length} title={t('Отменить (Ctrl/⌘+Z)', 'Болдырмау (Ctrl/⌘+Z)')}><Undo2 size={16} aria-hidden="true" />{t('Отменить', 'Болдырмау')}</Button>
+      </div>
     </div>
     <nav className="range-switch fam-switch" aria-label={t('Разделы семейного анамнеза', 'Отбасылық анамнез бөлімдері')}>{views.map(v => <a key={v.id} href={v.href} className={view === v.id ? 'selected' : ''} aria-current={view === v.id ? 'page' : undefined}>{v.title}</a>)}</nav>
 
