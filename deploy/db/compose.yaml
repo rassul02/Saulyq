@@ -1,0 +1,37 @@
+# PostgreSQL for development, on a separate machine. Listens on that machine's loopback only:
+# reach it through an SSH tunnel (see backend/README.md), never by opening the port to the network.
+name: saulyq-db
+
+services:
+  db:
+    image: postgres:17-alpine@sha256:97697239e419c6963e969536e02dcd74dc85381ec69e4725bfefeb37e3927227
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_DB: saulyq
+    secrets: [postgres_password, migrator_password, app_password]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:${SAULYQ_DB_HOST_PORT:-55432}:5432"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d saulyq"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+
+secrets:
+  postgres_password:
+    file: ./.secrets/postgres_password
+  migrator_password:
+    file: ./.secrets/migrator_password
+  app_password:
+    file: ./.secrets/app_password
+
+volumes:
+  pgdata:
