@@ -55,7 +55,19 @@ svg { flex-shrink: 0; }
 .nav-count { margin-left: auto; font-size: 12px; background: #e2e9de; padding: 1px 6px; border-radius: 5px; }
 .sidebar-bottom { margin-top: auto; padding-top: 40px; }
 .sidebar-note { background: #f5f7f2; border: 1px solid #edf0e9; border-radius: 12px; padding: 17px 16px 18px; margin: 0 4px 23px; }
-.sidebar-note-icon { color: #63725e; margin-bottom: 9px; }
+.sidebar-note-icon { color: #63725e; margin-bottom: 9px; display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.heart-toggle { display: grid; place-items: center; width: 30px; height: 30px; margin: -5px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; transition: color .2s, background .2s; }
+.heart-toggle:hover { background: #eaf0e4; }
+.heart-toggle:focus-visible { outline: 2px solid #719c3d; outline-offset: 2px; }
+.heart-toggle.is-on { color: #e0313c; }
+.heart-toggle.is-on:hover { background: #fdecec; }
+.heart-toggle.is-on svg { fill: currentColor; animation: heartbeat 1.6s ease-in-out infinite; }
+/* lub-dub: two beats, then a rest */
+@keyframes heartbeat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.28); } 28% { transform: scale(1); } 42% { transform: scale(1.2); } 70% { transform: scale(1); } }
+.heart-ecg { width: 96px; height: 24px; overflow: visible; }
+.heart-ecg path { fill: none; stroke: #e0313c; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100 100; animation: ecg 1.6s linear infinite; }
+/* monitor sweep: the trace is drawn left to right, then wiped */
+@keyframes ecg { 0% { stroke-dashoffset: 100; } 55% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
 .sidebar-note p { color: #64775f; font-size: 14px; line-height: 1.7; max-width: 160px; }
 .help-button { display: flex; align-items: center; gap: 10px; font-size: 14px; border: 0; background: transparent; width: 100%; padding: 12px; border-radius: 8px; color: #63725e; }
 .help-button:hover { background: #f3f6f1; color: var(--green); }
