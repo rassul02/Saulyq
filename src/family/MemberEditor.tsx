@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import { Button, Modal } from '../components/UI';
 import { text, type Language } from '../domain/intake';
-import { isAncestor, isFormer, RELATIVE_LABELS, unions, unionStatus, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type Sex, type UnionStatus } from './engine';
+import { isAncestor, RELATIVE_LABELS, unions, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type Sex, type UnionStatus } from './engine';
 import { CONDITIONS, conditionKey, conditionLabel, isCured, validYear, withResolved, withYear, YEAR_MIN } from './model';
-import { COLORS, coParents, OtherParent, Shape, fillOf, statusLabel } from './PedigreeChart';
+import { COLORS, defaultCoParent, OtherParent, Shape, fillOf, statusLabel } from './PedigreeChart';
 
 export function MemberEditor({ person, members, justAdded, lang, error, onChange, onParents, onAdd, onUnion, onSelect, onRemove }: {
   person: Member | undefined; members: Member[]; justAdded: string | null; lang: Language; error: string;
@@ -15,7 +15,7 @@ export function MemberEditor({ person, members, justAdded, lang, error, onChange
   const t = (ru: string, kk: string) => text(lang, ru, kk), id = useId();
   const [tab, setTab] = useState<'main' | 'health'>('main'), [filter, setFilter] = useState(''), [confirm, setConfirm] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
-  const defaultOther = person ? coParents(members, person.id).find(m => !isFormer(unionStatus(members, person.id, m.id)))?.id ?? '' : '';
+  const defaultOther = person ? defaultCoParent(members, person.id) : '';
   const [other, setOther] = useState(defaultOther);
   useEffect(() => { setConfirm(false); setFilter(''); }, [person?.id]);
   useEffect(() => setOther(defaultOther), [person?.id, defaultOther]);

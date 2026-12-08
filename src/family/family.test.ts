@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addRelative, families, FamilyError, layout, plural, punnett, removeMember, risk, setUnion, unions, unionStatus, validParents, type Member } from './engine';
 import { conditionKey, conditionLabel, conditionNote, conditionText, createFamily, decodeFamily, isCured, validYear, withResolved, withYear } from './model';
+import { defaultCoParent } from './PedigreeChart';
 
 let seq = 0;
 const uid = () => `new${++seq}`;
@@ -220,5 +221,29 @@ describe('tree picture as PDF', () => {
     offsets.forEach((o, i) => expect(raw.startsWith(`${i + 1} 0 obj\n`, o)).toBe(true));
     expect(Number(raw.match(/startxref\n(\d+)/)![1])).toBe(raw.indexOf('xref\n'));
     expect(new TextDecoder('latin1').decode(jpegToPdf(jpeg, 600, 900))).toContain('/MediaBox [0 0 595 842]');
+  });
+});
+
+describe('second parent of a new child', () => {
+  const ids = () => { let n = 0; return () => `n${++n}`; };
+  const me: Member = { id: 'me', name: 'Я', sex: 'm', age: '', parents: [], conditions: [], me: true };
+
+  it('defaults to a late or former wife when there is no current one', () => {
+    for (const status of ['widowed', 'divorced'] as const) {
+      const id = ids();
+      const wife = addRelative([me], 'me', 'spouse', id, 'ru', { status });
+      const other = defaultCoParent(wife.members, 'me');
+      expect(other).toBe(wife.selected);
+      const child = addRelative(wife.members, 'me', 'son', id, 'ru', { otherParent: other });
+      expect(families(child.members)).toEqual([{ parents: ['me', wife.selected].sort(), children: [child.selected] }]);
+      expect(defaultCoParent(wife.members, wife.selected)).toBe('me'); // also from her card
+    }
+  });
+
+  it('prefers the current wife over a former one', () => {
+    const id = ids();
+    const ex = addRelative([me], 'me', 'spouse', id, 'ru', { status: 'divorced' });
+    const now = addRelative(ex.members, 'me', 'spouse', id, 'ru', { status: 'married' });
+    expect(defaultCoParent(now.members, 'me')).toBe(now.selected);
   });
 });
