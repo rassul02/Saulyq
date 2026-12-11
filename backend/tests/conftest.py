@@ -35,7 +35,7 @@ def admin(settings):
     """The migrator connection, which owns the tables: for cleaning and for looking at raw rows."""
     engine = create_engine(settings.db_url(migration=True))
     with engine.begin() as conn:
-        conn.execute(text("TRUNCATE users, patients, sessions, audit_events, auth_throttles CASCADE"))
+        conn.execute(text("TRUNCATE users, patients, sessions, audit_events, auth_throttles, care_links, lab_results CASCADE"))
     yield engine
     engine.dispose()
 

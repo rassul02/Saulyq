@@ -10,7 +10,7 @@ from .config import Settings, get_settings
 from .crypto import DataCipher
 from .database import session_factory
 from .gate import Gate
-from .routes import auth, state
+from .routes import auth, care, state
 from .security import Signer
 
 SAFE = {"GET", "HEAD", "OPTIONS"}
@@ -64,6 +64,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=cfg.hosts)
     app.include_router(auth.router)
     app.include_router(state.router)
+    app.include_router(care.router)
 
     @app.get("/api/health")
     def health():

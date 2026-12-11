@@ -1,5 +1,6 @@
 // Client for the Saulyq API (backend/). The session lives in an HttpOnly cookie; changes carry the CSRF token from login or /me.
-export type Account = { username: string };
+/** `role`: a patient signs up; a doctor account is created by an administrator. */
+export type Account = { username: string; role: 'patient' | 'doctor'; fullName: string | null };
 export type StoredState = { diary: unknown; family: unknown };
 export type ServerState = { revision: number; updatedAt: string; data: StoredState | null };
 
@@ -37,3 +38,18 @@ export async function logout() { await call('POST', '/auth/logout'); csrf = ''; 
 export const readState = () => call<ServerState>('GET', '/state');
 export const writeState = (revision: number, data: StoredState) => call<{ revision: number; updatedAt: string }>('PUT', '/state', { revision, data });
 export const eraseState = () => call<null>('DELETE', '/state');
+
+// Treating doctor and lab results (backend/saulyq/routes/care.py).
+export type Doctor = { id: string; fullName: string; specialty: string };
+export type LabValues = Record<string, number>;
+export type LabResult = { id: string; takenOn: string; values: LabValues; note: string; doctor: string | null; mine: boolean; createdAt: string };
+export type CarePatient = { id: string; username: string; since: string };
+export const doctors = () => call<Doctor[]>('GET', '/doctors');
+export const myDoctor = () => call<{ doctor: Doctor | null }>('GET', '/care');
+export const chooseDoctor = (doctorId: string) => call<{ doctor: Doctor }>('PUT', '/care', { doctorId });
+export const leaveDoctor = () => call<null>('DELETE', '/care');
+export const myLabs = () => call<LabResult[]>('GET', '/labs');
+export const myPatients = () => call<CarePatient[]>('GET', '/doctor/patients');
+export const patientLabs = (id: string) => call<{ patient: { id: string; username: string }; results: LabResult[] }>('GET', `/doctor/patients/${encodeURIComponent(id)}/labs`);
+export const addLab = (id: string, lab: { takenOn: string; values: LabValues; note: string }) => call<{ id: string }>('POST', `/doctor/patients/${encodeURIComponent(id)}/labs`, lab);
+export const removeLab = (id: string) => call<null>('DELETE', `/doctor/labs/${encodeURIComponent(id)}`);
