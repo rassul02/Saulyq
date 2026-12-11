@@ -1,0 +1,82 @@
+.therapist-heading { align-items: flex-start; }
+.therapist-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 7px;
+  background: #eaf1e5;
+  color: #25583d;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.therapist-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(225px, 29%); align-items: start; gap: 20px; }
+.therapist-main { display: grid; gap: 16px; min-width: 0; }
+.therapist-categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.therapist-categories button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--green);
+  font: inherit;
+  font-size: 14px;
+}
+.therapist-categories button[aria-pressed=true], .therapist-categories button:hover { background: #eaf1e5; border-color: #adc7b1; }
+.therapist-form, .therapist-import, .therapist-history { display: grid; gap: 18px; }
+.therapist-form-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.therapist-form h2, .therapist-import h2, .therapist-history h2 { font-size: 20px; }
+.therapist-form-heading p, .therapist-muted, .therapist-import p { color: var(--muted); font-size: 14px; line-height: 1.55; }
+.therapist-form-heading p { margin-top: 5px; }
+.therapist-date, .therapist-field { display: flex; flex-direction: column; align-items: stretch; gap: 7px; min-width: 0; font-size: 14px; font-weight: 550; }
+.therapist-date { max-width: 250px; }
+.therapist-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.therapist-field { justify-content: flex-end; }
+.therapist-field small, .therapist-record small { font-weight: 500; color: var(--muted); white-space: nowrap; }
+.therapist-field small::before { content: ' · '; }
+.therapist-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid #ccd9d1;
+  border-radius: 8px;
+  background: #f8faf8;
+  font: inherit;
+  font-size: 16px;
+}
+.therapist-form input[aria-invalid=true] { border-color: #a13e3e; }
+.therapist-notice { padding: 10px 12px; border: 1px solid #e4d7ad; border-radius: 8px; background: #fff9e9; font-size: 14px; color: #6d571b; }
+.therapist-actions, .therapist-actions > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.therapist-actions { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 14px; }
+.therapist-actions > span { font-size: 13px; color: var(--muted); }
+.therapist-import { gap: 12px; background: #f4f8f3; }
+.therapist-import-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; background: #e2eee1; color: var(--green); }
+.therapist-import .therapist-import-note { border-top: 1px solid #dce8dc; padding-top: 11px; font-size: 12px; }
+.therapist-history { gap: 12px; }
+.therapist-success { display: flex; align-items: center; gap: 7px; color: var(--green); font-size: 14px; }
+.therapist-record { border-top: 1px solid var(--line); padding: 12px 0 0; }
+.therapist-record header { display: flex; justify-content: space-between; gap: 8px; }
+.therapist-record header span { color: var(--muted); font-size: 13px; }
+.therapist-record dl div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; font-size: 14px; }
+.therapist-record dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 1000px) {
+  .therapist-grid { grid-template-columns: 1fr; }
+  .therapist-import { grid-row: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .therapist-import > :not(button) { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .therapist-heading { flex-direction: column; gap: 10px; }
+  .therapist-categories button { flex-direction: column; gap: 5px; font-size: 13px; }
+  .therapist-form, .therapist-import, .therapist-history { padding: 16px; }
+  .therapist-fields { gap: 12px; }
+  .therapist-field { font-size: 13px; }
+  .therapist-form-heading { flex-wrap: wrap; }
+  .therapist-actions { align-items: flex-start; }
+}
