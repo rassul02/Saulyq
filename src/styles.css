@@ -388,7 +388,7 @@ input[type="checkbox"] { accent-color: var(--green); min-width: 18px; width: 18p
   .app-footer { margin-top: 28px; padding-bottom: 5px; gap: 10px; }
   .app-footer p { font-size: 11px; }
   .bottom-nav { display: block; position: fixed; z-index: 45; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #e1e8dc; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); }
-  .bottom-nav nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; max-width: 650px; margin: 0 auto; }
+  .bottom-nav nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; max-width: 650px; margin: 0 auto; }
   .bottom-nav nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 49px; border-radius: 8px; padding: 5px 1px; color: #63725e; font-size: 11px; line-height: 1.3; text-align: center; }
   .bottom-nav nav a.active { background: #eef3e7; color: #3e7039; }
   .bottom-nav .nav-count { display: none; }
