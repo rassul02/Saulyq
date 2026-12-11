@@ -17,7 +17,7 @@ from ..security import Signer, hash_password, needs_rehash, new_token, token_has
 router = APIRouter(prefix="/api/auth")
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9_.-]{2,39}$")
 WINDOW = 15 * 60
-LIMITS = {"user": 10, "ip": 50, "register": 20}
+LIMITS = {"user": 10, "ip": 50, "register": 20, "gate": 20}
 
 
 class Credentials(BaseModel):

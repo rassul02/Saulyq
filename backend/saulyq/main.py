@@ -9,6 +9,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .config import Settings, get_settings
 from .crypto import DataCipher
 from .database import session_factory
+from .gate import Gate
 from .routes import auth, state
 from .security import Signer
 
@@ -28,6 +29,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
     app.state.signer = Signer(cfg.secret("hmac_key"))
     app.state.cipher = DataCipher(str(cfg.secret_path("data_keys")))
     app.state.sessions = session_factory(cfg)
+    gate = Gate(cfg, app.state.signer) if cfg.site_gate else None
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -41,14 +43,18 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
                 return JSONResponse({"detail": "length_required"}, status_code=411)  # no unbounded chunked uploads
             if length is not None and (not length.isdigit() or int(length) > MAX_BODY):
                 return JSONResponse({"detail": "too_large"}, status_code=413)
+        if gate and (blocked := await gate.handle(request)):
+            return _secure(request, blocked)
         return await _respond(request, call_next)
 
     async def _respond(request: Request, call_next):
-        response = await call_next(request)
+        return _secure(request, await call_next(request))
+
+    def _secure(request: Request, response):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers["X-Request-ID"] = request.state.request_id
         response.headers["Content-Security-Policy"] = CSP
         if cfg.cookie_secure:
