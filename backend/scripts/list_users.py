@@ -17,6 +17,8 @@ from saulyq.config import Settings  # noqa: E402
 
 QUERY = text("""
     SELECT u.username,
+           u.role,
+           u.full_name,
            u.created_at,
            (SELECT max(a.created_at) FROM audit_events a WHERE a.user_id = u.id AND a.action IN ('login', 'register')) AS last_login,
            (SELECT count(*) FROM sessions s WHERE s.user_id = u.id AND s.expires_at > now()) AS sessions,
@@ -45,8 +47,9 @@ def main() -> None:
     if not rows:
         print("Пользователей нет." if pattern == "%" else "Никого не найдено.")
         return
-    header = ["Логин", "Регистрация", "Последний вход", "Сессий", "Записи", "Версия", "Изменено"]
-    table = [[r.username, when(r.created_at), when(r.last_login), str(r.sessions),
+    header = ["Логин", "Роль", "Регистрация", "Последний вход", "Сессий", "Записи", "Версия", "Изменено"]
+    role = lambda r: f"врач: {r.full_name}" if r.role == "doctor" else "пациент"  # noqa: E731
+    table = [[r.username, role(r), when(r.created_at), when(r.last_login), str(r.sessions),
               f"да, {r.size / 1024:.1f} КБ" if r.has_records else "нет", str(r.revision or 0), when(r.updated_at)] for r in rows]
     widths = [max(len(row[i]) for row in [header, *table]) for i in range(len(header))]
     line = lambda row: "  ".join(cell.ljust(w) for cell, w in zip(row, widths, strict=True))  # noqa: E731

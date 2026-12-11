@@ -4,7 +4,7 @@ from sqlalchemy import text
 
 def test_register_login_logout(client):
     csrf = signup(client, "aigerim")
-    assert client.get("/api/auth/me").json()["user"] == {"username": "aigerim"}
+    assert client.get("/api/auth/me").json()["user"] == {"username": "aigerim", "role": "patient", "fullName": None}
     assert client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 204
     assert client.get("/api/auth/me").status_code == 401
     r = client.post("/api/auth/login", json={"username": "AIGERIM ", "password": "correct horse battery"})
