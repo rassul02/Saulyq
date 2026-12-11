@@ -22,7 +22,7 @@ logs:
 DB_HOST_ALIAS ?= home
 API_ENV = cd backend && SAULYQ_SECRETS_DIR=.secrets SAULYQ_DB_PORT=15432
 
-.PHONY: tunnel migrate api test-api users
+.PHONY: tunnel migrate api test-api users doctor
 
 tunnel:
 	ssh -N -L 15432:127.0.0.1:55432 $(DB_HOST_ALIAS)
@@ -38,3 +38,6 @@ test-api:
 
 users:
 	$(API_ENV) .venv/bin/python scripts/list_users.py $(q)
+
+doctor:
+	$(API_ENV) .venv/bin/python scripts/create_doctor.py "$(login)" "$(name)" "$(specialty)"

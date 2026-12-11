@@ -63,7 +63,7 @@ export function useAccount({ diary, family, hasLocal, onLoad, onTransferred, onS
     api.me().then(async account => {
       if (!alive) return;
       setServer('online'); setUser(account);
-      if (account) await attach().catch(() => setSync('error'));
+      if (account && account.role !== 'doctor') await attach().catch(() => setSync('error')); // a doctor has no diary to sync
     }).catch(() => { if (alive) setServer('offline'); });
     return () => { alive = false; };
   }, [attach]);
@@ -103,7 +103,7 @@ export function useAccount({ diary, family, hasLocal, onLoad, onTransferred, onS
   async function signIn(kind: 'login' | 'register', username: string, password: string) {
     const account = await (kind === 'login' ? api.login : api.register)(username, password);
     setUser(account); setSync('idle');
-    try { await attach(); } catch { setSync('error'); }
+    if (account.role !== 'doctor') { try { await attach(); } catch { setSync('error'); } }
     return account;
   }
   async function signOut() {
