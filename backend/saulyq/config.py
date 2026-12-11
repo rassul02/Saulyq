@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     docs_enabled: bool = False
     # Preview only: serve the built web app (dist/) from the same origin as the API.
     static_dir: str = ""
+    # Preview only: one shared password (secret file site_password) before anything on the site loads; see gate.py.
+    site_gate: bool = False
 
     def secret_path(self, name: str) -> Path:
         return Path(self.secrets_dir) / name
@@ -56,6 +58,8 @@ class Settings(BaseSettings):
         for name in ["app_password", "data_keys", "hmac_key"]:
             if not self.secret_path(name).is_file():
                 raise ValueError(f"Required secret file {name} is missing. Run scripts/make_secrets.py.")
+        if self.site_gate and not self.secret_path("site_password").is_file():
+            raise ValueError("SAULYQ_SITE_GATE=true needs the secret file site_password.")
         json.loads(self.secret("data_keys"))
 
     def db_url(self, *, migration: bool = False) -> URL:
