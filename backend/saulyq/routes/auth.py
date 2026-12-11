@@ -63,13 +63,18 @@ def _client(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def account(user: User) -> dict:
+    """What the web app learns about the signed-in account; a doctor's name is shown to their patients."""
+    return {"username": user.username, "role": user.role, "fullName": user.full_name}
+
+
 def _start_session(session: DB, response: Response, cfg: Settings, sign: Signer, user: User) -> dict:
     token = new_token()
     session.add(Session(token_hash=token_hash(token), user_id=user.id,
                         expires_at=datetime.now(UTC) + timedelta(hours=cfg.session_hours)))
     response.set_cookie(COOKIE, token, max_age=cfg.session_hours * 3600, path="/api", httponly=True,
                         secure=cfg.cookie_secure, samesite="lax")
-    return {"user": {"username": user.username}, "csrf": csrf_for(sign, token)}
+    return {"user": account(user), "csrf": csrf_for(sign, token)}
 
 
 def _end_old_session(session: DB, request: Request) -> None:
@@ -130,7 +135,7 @@ def login(body: Credentials, request: Request, response: Response, session: DB =
 
 @router.get("/me")
 def me(auth: Auth = Depends(current), sign: Signer = Depends(signer)):
-    return {"user": {"username": auth.user.username}, "csrf": csrf_for(sign, auth.token)}
+    return {"user": account(auth.user), "csrf": csrf_for(sign, auth.token)}
 
 
 @router.post("/logout", status_code=204)
