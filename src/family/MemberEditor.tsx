@@ -3,7 +3,7 @@ import { Plus, Trash2, X } from 'lucide-react';
 import { Button, Modal } from '../components/UI';
 import { text, type Language } from '../domain/intake';
 import { isAncestor, RELATIVE_LABELS, unions, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type Sex, type UnionStatus } from './engine';
-import { CONDITIONS, conditionKey, conditionLabel, isCured, validYear, withResolved, withYear, YEAR_MIN } from './model';
+import { CONDITION_GROUPS, CONDITIONS, conditionKey, conditionLabel, courseLabel, courseOf, coursesFor, validYear, withCourse, withYear, YEAR_MIN, type ConditionGroup, type CourseStatus } from './model';
 import { COLORS, defaultCoParent, OtherParent, Shape, fillOf, statusLabel } from './PedigreeChart';
 
 export function MemberEditor({ person, members, justAdded, lang, error, onChange, onParents, onAdd, onUnion, onSelect, onRemove }: {
@@ -26,10 +26,16 @@ export function MemberEditor({ person, members, justAdded, lang, error, onChange
   if (!person) return <section className="panel fam-editor"><h2>{t('Карточка родственника', 'Туыстың карточкасы')}</h2><p className="fam-muted">{t('Нажмите на человека на схеме, чтобы посмотреть и изменить его данные.', 'Деректерін көру және өзгерту үшін сызбадағы адамды басыңыз.')}</p></section>;
 
   const q = filter.trim().toLocaleLowerCase();
-  const list = [...new Set([...person.conditions, ...Object.keys(CONDITIONS)])].filter(c => conditionLabel(c, lang).toLocaleLowerCase().includes(q));
+  const matches = (c: string) => conditionLabel(c, lang).toLocaleLowerCase().includes(q);
+  // The person's own wording first, then the catalog by group.
+  const groups = ([
+    [t('Ваши записи', 'Сіздің жазбаларыңыз'), person.conditions.filter(c => !CONDITIONS[c] && matches(c))],
+    ...(Object.keys(CONDITION_GROUPS) as ConditionGroup[]).map(g => [CONDITION_GROUPS[g][lang], Object.keys(CONDITIONS).filter(c => CONDITIONS[c].group === g && matches(c))]),
+  ] as [string, string[]][]).filter(([, cs]) => cs.length);
+  const list = groups.flatMap(([, cs]) => cs);
   const typed = filter.trim() ? conditionKey(filter) : '';
   const canAddCustom = !!typed && !person.conditions.includes(typed) && !list.some(c => c === typed);
-  const toggle = (c: string, on: boolean) => onChange(on ? { conditions: [...person.conditions, c] } : { conditions: person.conditions.filter(x => x !== c), diagnosed: withYear(person, c, null), resolved: withResolved(person, c, undefined) }, '');
+  const toggle = (c: string, on: boolean) => onChange(on ? { conditions: [...person.conditions, c] } : { conditions: person.conditions.filter(x => x !== c), diagnosed: withYear(person, c, null), course: withCourse(person, c, undefined) }, '');
   const birthYear = person.age && !person.deceased ? new Date().getFullYear() - Number(person.age) : null;
   const addTyped = () => { if (typed && !person.conditions.includes(typed)) toggle(typed, true); setFilter(''); };
   const known = person.parents.map(p => members.find(m => m.id === p)).filter((p): p is Member => !!p && !p.unknown);
@@ -99,25 +105,32 @@ export function MemberEditor({ person, members, justAdded, lang, error, onChange
     {tab === 'health' && <>
       <p className="fam-muted">{t('Отметьте заболевания, о которых известно в семье. Это записи со слов, а не подтверждённые диагнозы.', 'Отбасында белгілі ауруларды белгілеңіз. Бұл расталған диагноз емес, айтуы бойынша жазба.')}</p>
       {person.conditions.length > 0 && <ul className="fam-records" aria-label={t('Отмеченные заболевания', 'Белгіленген аурулар')}>{person.conditions.map(c => {
-        const label = conditionLabel(c, lang), cured = isCured(person, c), since = person.diagnosed?.[c];
+        const label = conditionLabel(c, lang), course = courseOf(person, c), since = person.diagnosed?.[c], kind = CONDITIONS[c]?.kind;
         const beforeBirth = { min: birthYear === null ? null : birthYear - 1, note: t('Раньше года рождения по возрасту', 'Жасы бойынша туған жылынан ерте') };
-        return <li key={c} className={cured ? 'is-cured' : ''}>
+        const options = [...coursesFor(c), ...(course && !coursesFor(c).includes(course.status) ? [course.status] : [])]; // keep a status set before the catalog changed
+        const yearLabel = course?.status === 'cured' ? t('Год выздоровления', 'Сауыққан жылы') : course?.status === 'relapse' ? t('Год рецидива', 'Рецидив жылы') : t('С какого года', 'Қай жылдан');
+        return <li key={c} className={course?.status === 'cured' ? 'is-cured' : ''}>
           <span className="fam-record-dot" aria-hidden="true" /><b>{label}</b>
-          <YearInput key={person.id + c} value={since} soft={[beforeBirth]} lang={lang} label={t('Год диагноза', 'Диагноз жылы') + ': ' + label} onChange={y => onChange({ diagnosed: withYear(person, c, y) }, `year:${person.id}:${c}`)} />
+          <YearInput key={person.id + c} value={since} soft={[beforeBirth]} lang={lang} label={(kind === 'event' ? t('Год, когда случилось', 'Болған жылы') : t('Год диагноза', 'Диагноз жылы')) + ': ' + label} onChange={y => onChange({ diagnosed: withYear(person, c, y) }, `year:${person.id}:${c}`)} />
           <button className="icon-button" onClick={() => toggle(c, false)} aria-label={t('Убрать', 'Алып тастау') + ': ' + label}><X size={15} aria-hidden="true" /></button>
-          <div className="fam-record-cure">
-            <label className="checkbox-line"><input type="checkbox" checked={cured} onChange={e => onChange({ resolved: withResolved(person, c, e.target.checked ? null : undefined) }, '')} /><span>{t('Вылечено', 'Емделді')}</span></label>
-            {cured && <YearInput key={person.id + c + ':cured'} value={person.resolved?.[c] ?? undefined} lang={lang} label={t('Год выздоровления', 'Емделген жылы') + ': ' + label}
-              soft={[{ min: since ?? null, note: t('Раньше года диагноза', 'Диагноз жылынан ерте') }, beforeBirth]} onChange={y => onChange({ resolved: withResolved(person, c, y) }, `cured:${person.id}:${c}`)} />}
-          </div>
+          {options.length > 0 && <div className="fam-record-cure">
+            <select aria-label={t('Течение', 'Ағымы') + ': ' + label} value={course?.status ?? ''} onChange={e => onChange({ course: withCourse(person, c, e.target.value ? { status: e.target.value as CourseStatus, ...(course?.year ? { year: course.year } : {}) } : undefined) }, '')}>
+              <option value="">{t('Течение не указано', 'Ағымы көрсетілмеген')}</option>
+              {options.map(s => <option key={s} value={s}>{courseLabel(s, lang)}</option>)}
+            </select>
+            {course && <YearInput key={person.id + c + ':course'} value={course.year} lang={lang} label={yearLabel + ': ' + label}
+              soft={[{ min: since ?? null, note: t('Раньше года диагноза', 'Диагноз жылынан ерте') }, beforeBirth]} onChange={y => onChange({ course: withCourse(person, c, { status: course.status, ...(y === null ? {} : { year: y }) }) }, `course:${person.id}:${c}`)} />}
+          </div>}
         </li>;
       })}</ul>}
-      {person.conditions.length > 0 && <p className="fam-muted fam-year-hint">{t('Год справа — когда поставили диагноз. У «Вылечено» — когда наступило выздоровление. Оба можно оставить пустыми.', 'Оң жақтағы жыл — диагноз қойылған жыл. «Емделді» жанындағысы — сауыққан жыл. Екеуін де бос қалдыруға болады.')}</p>}
+      {person.conditions.length > 0 && <p className="fam-muted fam-year-hint">{t('Год справа — когда поставили диагноз. Ниже — течение сейчас: под контролем, обострение, ремиссия, рецидив или выздоровление, и с какого года. Для хронических болезней «Вылечено» не предлагается. Всё можно оставить пустым.', 'Оң жақтағы жыл — диагноз қойылған жыл. Төменде — қазіргі ағымы: бақылауда, өршу, ремиссия, рецидив немесе сауығу және қай жылдан. Созылмалы ауруларға «Емделді» ұсынылмайды. Барлығын бос қалдыруға болады.')}</p>}
       <div className="diary-field"><label htmlFor={id + '-search'}>{t('Найти или вписать заболевание', 'Ауруды табу немесе жазу')}</label>
         <input id={id + '-search'} autoComplete="off" maxLength={200} value={filter} onChange={e => setFilter(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && canAddCustom) addTyped(); }} />
       </div>
       <div className="fam-conditions">
-        {list.map(c => <label className="checkbox-line" key={c}><input type="checkbox" checked={person.conditions.includes(c)} onChange={e => toggle(c, e.target.checked)} /><span>{conditionLabel(c, lang)}</span></label>)}
+        {groups.map(([title, cs]) => <fieldset key={title} className="fam-condition-group"><legend>{title}</legend>
+          {cs.map(c => <label className="checkbox-line" key={c}><input type="checkbox" checked={person.conditions.includes(c)} onChange={e => toggle(c, e.target.checked)} /><span>{conditionLabel(c, lang)}</span></label>)}
+        </fieldset>)}
         {!list.length && <p className="fam-muted">{t('В списке ничего не найдено.', 'Тізімнен ештеңе табылмады.')}</p>}
       </div>
       {canAddCustom && <Button variant="secondary" onClick={addTyped}><Plus size={15} aria-hidden="true" />{t('Добавить', 'Қосу')} «{filter.trim()}»</Button>}

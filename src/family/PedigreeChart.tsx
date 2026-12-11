@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { text, type Language } from '../domain/intake';
 import { families, layout, NODE_GAP, partnersOf, plural, RELATIVE_LABELS, unions, unionStatus, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type UnionStatus } from './engine';
-import { conditionLabel, conditionText, isCured } from './model';
+import { conditionLabel, conditionText, courseOf, courseShort } from './model';
 
 /** Chart colours follow the Saulyq palette (docs/design.md). */
 export const COLORS = { ink: '#203b32', muted: '#63725e', line: '#b9c9b6', green: '#1d5847', halo: '#e3efcf', paper: '#fff', unknown: '#f4f7f2', unknownLine: '#9fb09c', record: '#1b1f1d', recordText: '#203b32' }; // record — the black fill of an affected person (pedigree convention)
@@ -37,7 +37,8 @@ export function subtitle(m: Member, lang: Language) {
   if (m.unknown) return t('нажмите, чтобы уточнить', 'нақтылау үшін басыңыз');
   if (m.conditions.length === 1) {
     const c = m.conditions[0], year = m.diagnosed?.[c], label = conditionLabel(c, lang);
-    if (isCured(m, c)) { const until = m.resolved?.[c]; return `${short(label, until ? 14 : 18)} · ✓${until ? ' ' + until : ''}`; } // ✓ — cured
+    const course = courseOf(m, c);
+    if (course) { const mark = courseShort(course.status, lang) + (course.year ? ' ' + course.year : ''); return `${short(label, Math.max(8, 24 - mark.length))} · ${mark}`; } // ✓ — cured
     return year ? `${short(label, 17)} · ${year}` : short(label, 24);
   }
   if (m.conditions.length > 1) return lang === 'ru' ? `${m.conditions.length} ${plural(m.conditions.length, ['запись', 'записи', 'записей'])} о болезнях` : `${m.conditions.length} ауру жазбасы`;

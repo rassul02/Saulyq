@@ -1,6 +1,7 @@
 // Pure logic for the family tree (ported from GeneTree): inheritance model,
 // relationship validation, pedigree layout and relative creation. No React, no DOM.
 import type { Language } from '../domain/intake';
+import type { Course } from './model';
 
 export type Sex = 'm' | 'f' | 'u';
 export type Member = {
@@ -9,8 +10,8 @@ export type Member = {
   conditions: string[];
   /** Year a condition was diagnosed, by condition key. Optional; kept apart from `conditions` so older saves stay valid. */
   diagnosed?: Record<string, number>;
-  /** Conditions marked as cured, by condition key: the year of recovery, or null when unknown. */
-  resolved?: Record<string, number | null>;
+  /** Current course of a condition (remission, cured, …), by condition key; see model.ts. */
+  course?: Record<string, Course>;
   /** The main person of the tree ("Я" / "Партнёр"). */
   me?: boolean;
   /** Placeholder created automatically for a missing shared parent. */
