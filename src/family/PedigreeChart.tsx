@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { text, type Language } from '../domain/intake';
-import { families, isFormer, layout, NODE_GAP, partnersOf, plural, RELATIVE_LABELS, unions, unionStatus, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type UnionStatus } from './engine';
+import { families, layout, NODE_GAP, partnersOf, plural, RELATIVE_LABELS, unions, unionStatus, UNION_STATUSES, type AddOptions, type Member, type RelativeKind, type UnionStatus } from './engine';
 import { conditionLabel, conditionText, isCured } from './model';
 
 /** Chart colours follow the Saulyq palette (docs/design.md). */
@@ -24,6 +24,8 @@ export function coParents(members: Member[], id: string) {
   return [...(partnersOf(members).get(id) ?? [])].map(p => members.find(m => m.id === p)!).filter(Boolean)
     .sort((a, b) => rank(unionStatus(members, id, a.id)) - rank(unionStatus(members, id, b.id)));
 }
+/** Second parent offered for a new child: the current spouse, else a former one (a child of a widower is usually also his late wife's). */
+export const defaultCoParent = (members: Member[], id: string) => coParents(members, id)[0]?.id ?? '';
 export function OtherParent({ members, id, value, onChange, lang }: { members: Member[]; id: string; value: string; onChange: (v: string) => void; lang: Language }) {
   const field = useId(), options = coParents(members, id);
   if (!options.length) return null;
@@ -82,7 +84,7 @@ export function PedigreeChart({ members, selected, meLabel, lang, onSelect, onAd
 
   const open = (group: Group, el: Element) => {
     const r = el.getBoundingClientRect(), w = wrap.current!.getBoundingClientRect();
-    if (group === 'children') setOther(coParents(members, selected).find(m => !isFormer(unionStatus(members, selected, m.id)))?.id ?? '');
+    if (group === 'children') setOther(defaultCoParent(members, selected));
     setMenu(m => (m?.group === group ? null : { group, left: r.left + r.width / 2 - w.left, top: r.bottom - w.top + 6 }));
   };
   const known = person?.parents.map(p => members.find(m => m.id === p)).filter((p): p is Member => !!p && !p.unknown) ?? [];

@@ -1,5 +1,16 @@
 /* Family history (GeneTree) — uses the Saulyq tokens from styles.css; every class is prefixed fam-. */
 .fam-heading { align-items: flex-end; }
+.fam-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.fam-export { position: relative; flex-shrink: 0; }
+.fam-export summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.fam-export summary::-webkit-details-marker { display: none; }
+.fam-export[open] summary svg:last-child { transform: rotate(180deg); }
+.fam-export-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 250px; padding: 6px; background: #fff; border: 1px solid #dfe6d9; border-radius: 12px; box-shadow: 0 12px 30px rgba(32, 59, 50, .12); }
+.fam-export-menu button { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.fam-export-menu button:hover, .fam-export-menu button:focus-visible { background: #f1f6ea; outline: none; }
+.fam-export-menu button:disabled { opacity: .5; cursor: default; }
+.fam-export-menu b { font-size: 13px; font-weight: 600; }
+.fam-export-menu span { font-size: 12px; color: var(--muted); }
 .fam-heading .button { flex-shrink: 0; font-size: 13px; min-height: 41px; }
 .fam-switch { width: fit-content; margin-bottom: 24px; }
 .fam-muted { font-size: 12px; line-height: 1.8; color: var(--muted); margin-top: 12px; }
@@ -149,6 +160,8 @@
   .fam-layout, .fam-risk-grid { grid-template-columns: minmax(0, 1fr); }
   .fam-editor { position: static; }
   .fam-heading { align-items: flex-start; flex-direction: column; }
+  .fam-actions { flex-wrap: wrap; justify-content: flex-start; }
+  .fam-export-menu { left: 0; right: auto; }
 }
 @media (max-width: 720px) {
   .fam-switch { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
@@ -167,4 +180,4 @@
   .fam-year input { font-size: 16px !important; }
   .fam-union-actions .button { font-size: 13px; min-height: 40px; }
 }
-@media print { .fam-switch, .fam-heading .button, .fam-progress { display: none; } }
+@media print { .fam-switch, .fam-actions, .fam-progress { display: none; } }
