@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addRelative, families, FamilyError, layout, plural, punnett, removeMember, risk, setUnion, unions, unionStatus, validParents, type Member } from './engine';
-import { conditionKey, conditionLabel, conditionNote, conditionText, createFamily, decodeFamily, isCured, validYear, withResolved, withYear } from './model';
+import { CONDITIONS, conditionKey, conditionLabel, conditionNote, conditionText, createFamily, decodeFamily, coursesFor, isCured, validYear, withCourse, withYear } from './model';
 import { defaultCoParent } from './PedigreeChart';
 
 let seq = 0;
@@ -156,31 +156,50 @@ describe('family data', () => {
     expect(conditionKey('эпилепсия')).toBe('@epilepsy');
     expect(conditionKey('2 типті қант диабеті')).toBe('@diabetes2');
     expect(conditionLabel('@epilepsy', 'kk')).toBe('Эпилепсия');
-    expect(conditionKey('  @Мигрень ')).toBe('Мигрень');
-    expect(conditionLabel('Мигрень', 'kk')).toBe('Мигрень');
+    expect(conditionKey('  @Поллиноз ')).toBe('Поллиноз');
+    expect(conditionLabel('Поллиноз', 'kk')).toBe('Поллиноз');
   });
   it('a new tree has no invented diagnoses; the demo is marked as example data', () => {
     expect(createFamily('ru').trees.a.flatMap(m => m.conditions)).toEqual([]);
     expect(createFamily('ru', true).trees.a.flatMap(m => m.conditions)).toEqual(['@hypertension', '@breast-cancer']);
   });
   it('keeps the year of diagnosis per condition', () => {
-    let m: Member = person('x', { conditions: ['@epilepsy', 'Мигрень'] });
+    let m: Member = person('x', { conditions: ['@epilepsy', 'Поллиноз'] });
     m = { ...m, diagnosed: withYear(m, '@epilepsy', 2015) };
     expect(conditionText(m, '@epilepsy', 'ru')).toBe('Эпилепсия (с 2015)');
     expect(conditionText(m, '@epilepsy', 'kk')).toBe('Эпилепсия (2015 жылдан)');
-    expect(conditionText(m, 'Мигрень', 'ru')).toBe('Мигрень');
+    expect(conditionText(m, 'Поллиноз', 'ru')).toBe('Поллиноз');
     expect(withYear(m, '@epilepsy', null)).toBeUndefined();
     expect([1899, 1900, new Date().getFullYear(), new Date().getFullYear() + 1, 2015.5].map(validYear)).toEqual([false, true, true, false, false]);
   });
-  it('marks a condition cured, with or without the year of recovery', () => {
-    let m: Member = person('x', { conditions: ['@epilepsy'], diagnosed: { '@epilepsy': 2010 } });
-    expect(isCured(m, '@epilepsy')).toBe(false);
-    m = { ...m, resolved: withResolved(m, '@epilepsy', null) };
-    expect([isCured(m, '@epilepsy'), conditionText(m, '@epilepsy', 'ru')]).toEqual([true, 'Эпилепсия (с 2010, вылечено)']);
-    m = { ...m, resolved: withResolved(m, '@epilepsy', 2014) };
-    expect(conditionText(m, '@epilepsy', 'ru')).toBe('Эпилепсия (с 2010, вылечено в 2014)');
-    expect(conditionNote(m, '@epilepsy', 'kk')).toBe('2010 жылдан, 2014 жылы емделді');
-    expect(withResolved(m, '@epilepsy', undefined)).toBeUndefined();
+  it('records the course of a condition: remission, cured, …, with or without a year', () => {
+    let m: Member = person('x', { conditions: ['@epilepsy', '@breast-cancer', 'Поллиноз'], diagnosed: { '@epilepsy': 2010, '@breast-cancer': 2012 } });
+    expect(isCured(m, '@breast-cancer')).toBe(false);
+    m = { ...m, course: withCourse(m, '@epilepsy', { status: 'remission' }) };
+    expect(conditionText(m, '@epilepsy', 'ru')).toBe('Эпилепсия (с 2010, ремиссия)');
+    m = { ...m, course: withCourse(m, '@epilepsy', { status: 'remission', year: 2016 }) };
+    expect(conditionText(m, '@epilepsy', 'ru')).toBe('Эпилепсия (с 2010, ремиссия с 2016)');
+    expect(conditionNote(m, '@epilepsy', 'kk')).toBe('2010 жылдан, 2016 жылдан ремиссия');
+    m = { ...m, course: withCourse(m, '@breast-cancer', { status: 'cured', year: 2014 }) };
+    expect([isCured(m, '@breast-cancer'), conditionText(m, '@breast-cancer', 'ru')]).toEqual([true, 'Рак молочной железы (с 2012, вылечено в 2014)']);
+    expect(conditionNote(m, '@breast-cancer', 'kk')).toBe('2012 жылдан, 2014 жылы емделді');
+    expect(withCourse(withCourse(m, '@breast-cancer', undefined) ? { course: withCourse(m, '@breast-cancer', undefined) } : {}, '@epilepsy', undefined)).toBeUndefined();
+  });
+  it('offers only course statuses that fit the condition', () => {
+    expect(coursesFor('@diabetes2')).not.toContain('cured'); // chronic: lifelong
+    expect(coursesFor('@epilepsy')).toEqual(['controlled', 'flare', 'remission']);
+    expect(coursesFor('@breast-cancer')).toEqual(['treatment', 'remission', 'relapse', 'cured']);
+    expect(coursesFor('@tuberculosis')).toContain('cured');
+    expect(coursesFor('@stroke')).toEqual([]);
+    expect(coursesFor('@huntington')).toEqual([]);
+    expect(coursesFor('Мигрень с аурой')).toHaveLength(6); // the user's own wording: any
+  });
+  it('keeps every catalog id that older trees may refer to, and labels in both languages', () => {
+    for (const id of ['@diabetes2', '@hypertension', '@cystic-fibrosis', '@pku', '@huntington', '@hemophilia', '@breast-cancer', '@epilepsy']) expect(CONDITIONS[id]).toBeDefined();
+    for (const [id, c] of Object.entries(CONDITIONS)) { expect(id).toMatch(/^@[a-z0-9-]+$/); expect(c.ru && c.kk).toBeTruthy(); }
+    const labels = Object.values(CONDITIONS).flatMap(c => [c.ru.toLocaleLowerCase(), c.kk.toLocaleLowerCase()]);
+    expect(new Set(Object.values(CONDITIONS).map(c => c.ru)).size).toBe(Object.keys(CONDITIONS).length);
+    expect(labels.length).toBeGreaterThan(100);
   });
   it('round-trips through storage and rejects broken records', () => {
     const data = createFamily('kk', true);
@@ -197,10 +216,19 @@ describe('family data', () => {
     expect(broken(d => { d.trees.a[0].diagnosed = { '@epilepsy': 2015 }; })).toBeNull(); // year for a condition not recorded
     expect(broken(d => { d.trees.a[0].diagnosed = { '@hypertension': 1850 }; })).toBeNull();
     expect(broken(d => { d.trees.a[0].diagnosed = { '@hypertension': 2003 }; })?.trees.a[0].diagnosed).toEqual({ '@hypertension': 2003 });
-    expect(broken(d => { d.trees.a[1].resolved = { '@epilepsy': 2014 }; })).toBeNull(); // cured flag for a condition not recorded
-    expect(broken(d => { d.trees.a[1].resolved = { '@breast-cancer': 'yes' as never }; })).toBeNull();
-    expect(broken(d => { d.trees.a[1].resolved = { '@breast-cancer': null }; })?.trees.a[1].resolved).toEqual({ '@breast-cancer': null });
-    expect(broken(d => { d.trees.a[1].resolved = { '@breast-cancer': 2010 }; })).not.toBeNull(); // before diagnosis: warned in the form, still readable
+    expect(broken(d => { d.trees.a[1].course = { '@epilepsy': { status: 'cured' } }; })).toBeNull(); // course for a condition not recorded
+    expect(broken(d => { d.trees.a[1].course = { '@breast-cancer': { status: 'healed' as never } }; })).toBeNull();
+    expect(broken(d => { d.trees.a[1].course = { '@breast-cancer': { status: 'cured', year: 1700 } }; })).toBeNull();
+    expect(broken(d => { d.trees.a[1].course = { '@breast-cancer': { status: 'relapse', year: 2010 } }; })).not.toBeNull(); // before diagnosis: warned in the form, still readable
+    // Trees saved with the old "cured" checkbox keep the answer.
+    const old = (resolved: unknown) => broken(d => { delete d.trees.a[1].course; (d.trees.a[1] as Record<string, unknown>).resolved = resolved; });
+    expect(old({ '@breast-cancer': 2014 })?.trees.a[1]).toMatchObject({ course: { '@breast-cancer': { status: 'cured', year: 2014 } } });
+    expect(old({ '@breast-cancer': null })?.trees.a[1].course).toEqual({ '@breast-cancer': { status: 'cured' } });
+    expect(old({ '@breast-cancer': null })?.trees.a[1]).not.toHaveProperty('resolved');
+    expect(old({ '@epilepsy': 2014 })).toBeNull();
+    // Own wording that is now in the catalog moves to the catalog id, with its years.
+    const typed = broken(d => { d.trees.a[0].conditions = ['мигрень', 'Поллиноз']; d.trees.a[0].diagnosed = { 'мигрень': 2001 }; d.trees.a[0].course = { 'мигрень': { status: 'remission' } }; });
+    expect(typed?.trees.a[0]).toMatchObject({ conditions: ['@migraine', 'Поллиноз'], diagnosed: { '@migraine': 2001 }, course: { '@migraine': { status: 'remission' } } });
     const legacy = structuredClone(data); delete legacy.trees.a[0].diagnosed;
     expect(decodeFamily(JSON.stringify(legacy))).not.toBeNull(); // trees saved before years existed still load
     expect(decodeFamily('{not json')).toBeNull();
